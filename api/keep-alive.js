@@ -65,22 +65,11 @@ export default async function handler(request, response) {
       return response.status(502).json({ ok: false });
     }
 
-    const { data: profilesData, error: profilesError } = await supabase
-      .from('profiles')
-      .select('id')
-      .limit(1);
-
-    if (profilesError) {
-      console.error('Keep-alive: profiles query failed', profilesError);
-      return response.status(502).json({ ok: false });
-    }
-
     return response.status(200).json({
       ok: true,
       authenticated: true,
       matches: matchesData?.length ?? 0,
       matchPlayers: matchPlayersData?.length ?? 0,
-      profiles: profilesData?.length ?? 0,
     });
   } catch (error) {
     console.error('Keep-alive: authenticated activity failed', error);
