@@ -1,15 +1,39 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#2d6a4f">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Fotbollsappen</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07352b">
+  <link rel="manifest" href="/manifest.json">
+  <title>Fotbollsappen – uppdatering pågår</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center;
+      background: radial-gradient(ellipse at top, #165c45, #07352b 70%); color: white;
+      text-align: center; font: 1.1rem/1.55 system-ui, sans-serif }
+    main { padding: 2rem 1.25rem; max-width: 34rem }
+    strong { font-size: 1.25rem; letter-spacing: -.04em }
+    svg { display: block; width: min(65vw, 16rem); margin: 2.5rem auto 2rem }
+    h1 { font-size: clamp(2rem, 8vw, 3.2rem); line-height: 1.08; letter-spacing: -.045em; margin: 0 }
+    p { color: #d7eee4; max-width: 35ch; margin: 1.25rem auto 2rem }
+    button { border: 0; padding: .85rem 1.8rem; border-radius: 2rem; background: #c3fa77;
+      color: #07352b; font: inherit; font-weight: 700; cursor: pointer }
+    button:focus-visible { outline: 3px solid white; outline-offset: 5px }
+  </style>
+</head>
+<body>
+  <!-- Tillfälligt underhåll. Återställ föregående index.html när appen öppnar igen. -->
+  <main>
+    <strong>Fotbollsappen</strong>
+    <svg viewBox="0 0 240 144" fill="none" stroke="#92d6ae" stroke-width="2" aria-hidden="true">
+      <rect x="2" y="2" width="236" height="140" rx="9"/>
+      <path d="M120 2v140M2 36h36v72H2m236 0h-36V36h36M2 56h14v32H2m236 0h-14V56h14"/>
+      <circle cx="120" cy="72" r="37" fill="#11503e"/>
+      <path d="M110 57v30m20-30v30" stroke="#c3fa77" stroke-width="10" stroke-linecap="round"/>
+    </svg>
+    <h1>Vi uppdaterar<br>Fotbollsappen</h1>
+    <p>Appen är tillfälligt stängd medan vi jobbar på en ny version. Kom gärna tillbaka lite senare!</p>
+    <form action="/" method="get"><button type="submit">Försök igen</button></form>
+  </main>
+</body>
 </html>
