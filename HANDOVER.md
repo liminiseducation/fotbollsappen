@@ -36,7 +36,7 @@ Nu gäller:
 - Stad kan bytas direkt från sidhuvudet. Privat match kräver lösenord.
 - Platsen kan sökas fram på kartan när en match skapas (OpenStreetMap, en sökning per tryck).
 - Användaren kan radera sitt konto under Profil. Integritetspolicy finns på `/#/privacy`.
-- Konto kräver att man intygar 18 år. Barngrupperna är stängda i formuläret och i databasen.
+- Konto kräver att man intygar 18 år. Alla ursprungliga åldersgrupper finns för matcher.
 - Utvecklingskod som automatiskt raderade matcher i lokalt läge är borttagen.
 
 ## Tester
@@ -82,7 +82,6 @@ revoke execute on function public.create_match(jsonb,text), public.join_match_se
 
 - `.env` ligger i det publika repot. Den innehåller adress och publik nyckel, inga hemligheter, men bygget kan
   bero på filen. Flytta värdena till Vercel innan den tas bort.
-- Barngrupper kräver beslut om vårdnadshavares samtycke innan de öppnas (kontrollen finns i `create_match`).
 - Integritetspolicyn är ett utkast och bör granskas av någon med juridisk kunskap.
 - Den tomma tabellen `public.users` kan tas bort.
 - Kör inte de gamla `supabase-*.sql` i rotmappen. De öppnar databasen för alla.

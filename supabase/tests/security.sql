@@ -41,14 +41,14 @@ select pg_temp.fails($$insert into public.matches(title) values('x')$$,'permissi
 select pg_temp.fails($$update public.matches set title='x'$$,'permission denied','kan inte ändra matcher direkt');
 select pg_temp.fails('select * from private.match_passwords','permission denied','matchlösenord kan inte läsas');
 create temp table ids(k text, id uuid); grant all on ids to public;
-insert into ids select 'open', public.create_match(jsonb_build_object('title','Öppen','area','Lerum','city_key','lerum','date',current_date+1,'time','18:00','max_players',2,'surface','Grus','created_by','00000000-0000-0000-0000-00000000000b'));
+insert into ids select 'open', public.create_match(jsonb_build_object('title','Öppen','area','Lerum','city_key','lerum','date',current_date+1,'time','18:00','max_players',2,'surface','Grus','age_group','10_12','created_by','00000000-0000-0000-0000-00000000000b'));
 insert into ids select 'priv', public.create_match(jsonb_build_object('title','Privat','area','Lerum','city_key','lerum','date',current_date+1,'time','18:00','max_players',4,'surface','Grus','is_private',true),'hemligt');
 select pg_temp.is((select created_by::text from public.matches where title='Öppen'),'00000000-0000-0000-0000-00000000000a','arrangör tas från inloggningen');
 select pg_temp.is((select count(*) from public.match_players),2::bigint,'arrangören är anmäld');
 select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":4,"surface":"Grus","is_private":true}')$$,'password_required','privat match kräver lösenord');
 select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":500,"surface":"Grus"}')$$,'invalid_match','orimligt antal nekas');
 
-select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":10,"surface":"Grus","age_group":"10_12"}')$$,'invalid_match','barngrupper är stängda');
+select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":10,"surface":"Grus","age_group":"0_5"}')$$,'invalid_match','okänd åldersgrupp nekas');
 select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":10,"surface":"Grus","latitude":59}')$$,'invalid_match','halv kartposition nekas');
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');

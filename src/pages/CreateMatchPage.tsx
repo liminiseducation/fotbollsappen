@@ -22,7 +22,7 @@ type CreateMatchFormState = {
   description: string;
   privateMatch?: boolean;
   password?: string;
-  ageGroup: '' | '18_plus' | 'all';
+  ageGroup: '' | '6_9' | '10_12' | '13_15' | '16_18' | '18_plus' | 'all';
   refereeStatus: '' | 'none' | 'needed' | 'contacted' | 'confirmed';
 };
 
@@ -312,6 +312,10 @@ function CreateMatchPage() {
               required
             >
               <option value="">Välj åldersgrupp</option>
+              <option value="6_9">6–9 år</option>
+              <option value="10_12">10–12 år</option>
+              <option value="13_15">13–15 år</option>
+              <option value="16_18">16–18 år</option>
               <option value="18_plus">18+</option>
               <option value="all">Alla åldrar</option>
             </select>
