@@ -47,10 +47,11 @@ Nu gäller:
 | 37 databasregler, lokal Postgres 16 | `npm run test:db` | Godkänt |
 | 18 klickflöden, mobil Chromium, testdata | `npm run test:ui` | Godkänt |
 
-Kedjan skapa, gå med, lämna och radera konto är även provkörd i produktionsdatabasen och ångrad.
+I produktion är det kontrollerat att utloggade nekas läsa `matches` och `profiles` och att `username_available` svarar.
+Kedjan skapa, gå med, lämna och radera konto är **inte** provkörd där.
 
 **Inte testat:** inloggning i appen mot riktig Supabase, mejl för bekräftelse och nytt lösenord,
-Safari på fysisk iPhone, adminsidan i webbläsare och kartbilden från OpenStreetMap.
+platssökningen mot OpenStreetMap, Safari på fysisk iPhone, adminsidan i webbläsare och kartbilden från OpenStreetMap.
 
 ## Byggvarianter
 
