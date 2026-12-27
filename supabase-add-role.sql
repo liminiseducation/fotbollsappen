@@ -1,3 +1,4 @@
+-- FÖRÅLDRAD. KÖR INTE. Ersatt av supabase/migrations. Se HANDOVER.md.
 -- Add role column to users and default to 'user'
 ALTER TABLE IF EXISTS public.users
 ADD COLUMN IF NOT EXISTS role text DEFAULT 'user';

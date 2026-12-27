@@ -1,3 +1,4 @@
+-- FÖRÅLDRAD. KÖR INTE. Ersatt av supabase/migrations. Se HANDOVER.md.
 -- Migration: add player_id and unique constraint to match_players
 DO $$
 BEGIN

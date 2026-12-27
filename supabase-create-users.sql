@@ -1,3 +1,4 @@
+-- FÖRÅLDRAD. KÖR INTE. Ersatt av supabase/migrations. Se HANDOVER.md.
 -- Create users table for the app
 -- Run this in Supabase SQL editor (or via psql)
 

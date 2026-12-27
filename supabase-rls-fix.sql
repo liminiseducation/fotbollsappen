@@ -1,3 +1,4 @@
+-- FÖRÅLDRAD. KÖR INTE. Ersatt av supabase/migrations. Se HANDOVER.md.
 -- Fix RLS policies for matches table
 -- Run this in Supabase SQL Editor
 

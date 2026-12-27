@@ -1,3 +1,4 @@
+-- FÖRÅLDRAD. KÖR INTE. Ersatt av supabase/migrations. Se HANDOVER.md.
 -- Supabase SQL function: join_match_secure
 -- Minimal, dev-only implementation to enforce private match passwords
 -- Usage: SELECT public.join_match_secure(match_id := '<uuid>', provided_password := 'pw', user_id := '<uuid>', user_name := 'Display');
