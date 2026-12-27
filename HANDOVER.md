@@ -46,13 +46,13 @@ Nu gäller:
 | Typkontroll och bygge | `npm run build` | Godkänt |
 | Lint på `src` | `npx eslint src` | 0 fel (var 121 fel i hela repot) |
 | 40 databasregler, lokal Postgres 16 | `npm run test:db` | Godkänt |
-| 18 klickflöden, mobil Chromium, testdata | `npm run test:ui` | Godkänt |
+| 19 klickflöden, mobil Chromium, testdata | `npm run test:ui` | Godkänt |
 
 I produktion är det kontrollerat att utloggade nekas läsa `matches` och `profiles` och att `username_available` svarar.
 Kedjan skapa, gå med, lämna och radera konto är **inte** provkörd där.
 
 **Inte testat:** registrering med ett riktigt konto, platssökningen mot OpenStreetMap, Safari på fysisk iPhone,
-adminsidan i webbläsare och kartbilden från OpenStreetMap.
+kartbilden från OpenStreetMap.
 
 ## Byggvarianter
 

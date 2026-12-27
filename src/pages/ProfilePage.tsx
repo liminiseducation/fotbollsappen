@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMatches } from '../contexts/MatchContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -8,7 +8,8 @@ import { errorText } from '../utils/errors';
 import { isParticipant } from '../utils/matchView';
 export default function ProfilePage(){
   const {currentUser,myMatches,loading}=useMatches();
-  const {signOut,updateHomeCity,deleteAccount}=useAuth();
+  const {signOut,updateHomeCity,deleteAccount,reloadProfile}=useAuth();
+  useEffect(()=>{reloadProfile();},[reloadProfile]);
   const [params,setParams]=useSearchParams();
   const editing=params.get('stad')==='byt';
   const [error,setError]=useState('');

@@ -25,10 +25,10 @@ function Notice({ children }: { children: ReactNode }) {
 
 /** Everything about who may see what is decided here. The database enforces it. */
 function SignedIn() {
-  const { loading, session, profile, profileError, reloadProfile, signOut } = useAuth();
+  const { loading, session, profile, reloadProfile, signOut } = useAuth();
   if (loading) return <Notice><p role="status">Laddar…</p></Notice>;
   if (!session) return <Navigate to="/auth" replace />;
-  if (profileError || !profile) return <Notice>
+  if (!profile) return <Notice>
     <h2>Kunde inte hämta din profil</h2><p className="sport-muted">Kontrollera anslutningen och försök igen.</p>
     <button className="sport-button" onClick={reloadProfile}>Försök igen</button>
     <button className="sport-button sport-outline" onClick={() => { signOut().catch(console.error); }}>Logga ut</button>
