@@ -1,3 +1,5 @@
+> Föråldrad. Aktuell inloggning beskrivs i `HANDOVER.md`.
+
 # Authentication Implementation Summary
 
 ## ✅ Completed Implementation

@@ -9,7 +9,10 @@
     "generate:icons": "node scripts/generate-icons.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "demo": "VITE_MAINTENANCE_MODE=false VITE_DEMO_MODE=true vite",
+    "test:ui": "node tests/dark-sport-smoke.cjs",
+    "test:db": "supabase/tests/run.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.88.0",
@@ -27,12 +30,9 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "sharp": "^0.35.6",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
-  }
-  ,
-  "optionalDependencies": {
-    "sharp": "^0.32.0"
   }
 }

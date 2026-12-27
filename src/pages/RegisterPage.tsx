@@ -1,123 +1,34 @@
-import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { useMatches } from '../contexts/MatchContext';
-import { supabase } from '../lib/supabase';
-import { hashPassword } from '../utils/password';
-import './RegisterPage.css';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import AuthForm from '../components/AuthForm';
+import Field from '../components/Field';
+import { useAuth } from '../contexts/AuthContext';
+import { errorText } from '../utils/errors';
 
 export default function RegisterPage() {
+  const { signUp } = useAuth();
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [adult, setAdult] = useState(false);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const { setCurrentUser } = useMatches();
-  const navigate = useNavigate();
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError('');
-    const uname = username.trim();
-    if (!uname) {
-      setError('Ange ett användarnamn');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      console.info('[register] submit', { username: uname, hasPassword: !!password });
-      // Check if username exists
-      const { data: existing } = await supabase
-        .from('users')
-        .select('*')
-        .eq('username', uname)
-        .maybeSingle();
-
-      console.info('[register] existing', existing);
-
-      if (existing) {
-        setError('Användarnamnet är upptaget');
-        setLoading(false);
-        return;
-      }
-
-      const password_hash = await hashPassword(password || '');
-
-      const { data, error: insErr } = await supabase
-        .from('users')
-        .insert([{ username: uname, password_hash, created_at: new Date().toISOString(), role: 'user' }])
-        .select()
-        .maybeSingle();
-
-      if (insErr) {
-        console.error('Supabase insert error:', insErr);
-        setError('Kunde inte skapa användaren');
-        setLoading(false);
-        return;
-      }
-
-      if (data) {
-        const userObj = { id: data.id, username: data.username, role: data.role || 'user', homeCity: data.home_city || undefined };
-        setCurrentUser(userObj);
-        console.info('[register] setCurrentUser', userObj);
-        navigate('/');
-      }
-    } catch (err) {
-      console.error(err);
-      setError('Ett oväntat fel inträffade');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="register-page">
-      <div className="register-container">
-        <div className="register-header">
-          <h1>Fotbollsappen</h1>
-          <p className="register-tagline">Hitta match. Spela boll.</p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="register-form">
-          <h2>Skapa konto</h2>
-
-          {error && <div className="error-message">{error}</div>}
-
-          <div className="form-group">
-            <label htmlFor="username">Användarnamn</label>
-            <input
-              id="username"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-              placeholder="Användarnamn"
-              maxLength={50}
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="password">Lösenord</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Lösenord (valfritt)"
-            />
-          </div>
-
-          <button type="submit" className="register-button" disabled={loading}>
-            {loading ? 'Skapar konto...' : 'Skapa konto'}
-          </button>
-
-          <p className="register-footer">
-            Har du redan ett konto?{' '}
-            <Link to="/auth/login" className="register-link">
-              Logga in
-            </Link>
-          </p>
-        </form>
-      </div>
-    </div>
-  );
+  const [busy, setBusy] = useState(false);
+  const [sentTo, setSentTo] = useState('');
+  async function submit() {
+    const name = username.trim();
+    if (name.length < 2) { setError('Användarnamnet måste ha minst 2 tecken.'); return; }
+    setError(''); setBusy(true);
+    try { if (await signUp(email.trim(), password, name)) setSentTo(email.trim()); }
+    catch (err) { setError(errorText(err, 'Kunde inte skapa kontot. Försök igen om en stund.')); }
+    finally { setBusy(false); }
+  }
+  if (sentTo) return <main className="sport-page sport-notice"><div className="sport-empty"><h2>Kolla mejlen</h2><p className="sport-muted">Vi har skickat en länk till {sentTo}. Öppna den i den här webbläsaren för att aktivera kontot.</p><Link className="sport-button" to="/auth/login">Till inloggningen</Link></div></main>;
+  return <AuthForm title="Skapa konto" error={error} busy={busy} submitLabel="Skapa konto" busyLabel="Skapar konto…" onSubmit={submit}
+    footer={<p className="login-footer">Har du redan ett konto? <Link to="/auth/login" className="login-link">Logga in</Link></p>}>
+    <Field id="username" label="Användarnamn" autoComplete="nickname" required maxLength={30} value={username} onValue={setUsername} help="Visas för andra spelare."/>
+    <Field id="email" label="E-post" type="email" autoComplete="email" inputMode="email" required value={email} onValue={setEmail} help="Visas inte för andra spelare."/>
+    <Field id="password" label="Lösenord" type="password" autoComplete="new-password" required minLength={8} value={password} onValue={setPassword} help="Minst 8 tecken."/>
+    <label className="sport-check"><input type="checkbox" required checked={adult} onChange={e => setAdult(e.target.checked)}/><span>Jag är minst 18 år</span></label>
+    <p className="sport-muted sport-small">Så hanterar vi dina uppgifter: <Link to="/privacy" className="login-link">integritetspolicy</Link></p>
+  </AuthForm>;
 }

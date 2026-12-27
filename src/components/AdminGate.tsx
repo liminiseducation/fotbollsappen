@@ -1,17 +1,7 @@
-import { useMatches } from '../contexts/MatchContext';
-
-interface AdminGateProps {
-  children: React.ReactNode;
-}
-
-// AdminGate no longer performs navigation. App-level routing decides what
-// to render; AdminGate simply blocks rendering for non-admins.
-export default function AdminGate({ children }: AdminGateProps) {
-  const { authInitialized, currentUser } = useMatches();
-
-  if (!authInitialized) return <div>Laddar…</div>;
-  if (!currentUser) return <div>Endast administratörer kan se denna sida.</div>;
-  if (currentUser.role !== 'admin') return <div>Endast administratörer kan se denna sida.</div>;
-
-  return <>{children}</>;
+import type { ReactNode } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+// Hides the page only. The database decides what an administrator may do.
+export default function AdminGate({ children }: { children: ReactNode }) {
+  const { profile } = useAuth();
+  return profile?.role === 'admin' ? <>{children}</> : <div className="sport-page"><p className="sport-empty">Endast administratörer kan se denna sida.</p></div>;
 }

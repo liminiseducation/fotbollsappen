@@ -1,3 +1,4 @@
+-- FÖRÅLDRAD. KÖR INTE. Ersatt av supabase/migrations. Se HANDOVER.md.
 -- Migration: Add missing fields to matches table
 -- Run this in Supabase SQL Editor
 

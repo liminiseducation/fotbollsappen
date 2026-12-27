@@ -5,14 +5,17 @@ import PlayerAvatar from '../components/PlayerAvatar';
 import PasswordModal from '../components/PasswordModal';
 import PitchArt from '../components/PitchArt';
 import SportIcon from '../components/SportIcon';
-import { isParticipant, matchFormat, matchDateLabel } from '../utils/matchView';
+import { isFinished, isParticipant, matchFormat, matchDateLabel } from '../utils/matchView';
+import { errorText } from '../utils/errors';
 import type { Match } from '../types';
+
+const freeSpots = (count: number) => count === 1 ? 'En plats kvar. Häng med!' : count + ' platser kvar. Häng med!';
 
 export default function MatchDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { matches, loading, currentUser, getMatchById, joinMatch, leaveMatch, deleteMatch } = useMatches();
-  const match = matches.find(m => m.id === id);
+  const { matches, myMatches, loading, currentUser, getMatchById, joinMatch, leaveMatch, deleteMatch } = useMatches();
+  const match = matches.find(m => m.id === id) || myMatches.find(m => m.id === id);
   const [fetched, setFetched] = useState<Match | null>(null);
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState(false);
@@ -41,8 +44,9 @@ export default function MatchDetailsPage() {
 
   const selected = match || (fetched?.id === id ? fetched : null);
   const member = selected ? isParticipant(selected, currentUser) : false;
-  const creator = !!selected && !!currentUser && (selected.createdBy || selected.creatorId) === currentUser.id;
+  const creator = !!selected && !!currentUser && selected.createdBy === currentUser.id;
   const players = selected?.players || [];
+  const finished = !!selected && isFinished(selected);
   const full = !!selected && players.length >= selected.maxPlayers;
 
   async function perform(action: 'join' | 'leave' | 'delete', password?: string) {
@@ -56,22 +60,18 @@ export default function MatchDetailsPage() {
         await joinMatch(selected.id, password);
         setShowPasswordModal(false);
       } else if (action === 'leave') {
-        await leaveMatch(selected.id, currentUser.id);
+        await leaveMatch(selected.id);
       } else {
         await deleteMatch(selected.id);
         navigate('/');
         return;
       }
       // A shared match may belong to a different city than the active list.
-      const updated = await fetchRef.current(selected.id);
-      setFetched(updated);
+      if (!match) setFetched(await fetchRef.current(selected.id).catch(() => selected));
     } catch (err) {
-      const message = err instanceof Error ? err.message.toLowerCase() : '';
-      setError(message.includes('password') || message.includes('invalid')
-        ? 'Fel lösenord. Försök igen.'
-        : action === 'join' ? 'Kunde inte gå med. Kontrollera att det finns plats och försök igen.'
+      setError(errorText(err, action === 'join' ? 'Kunde inte gå med i matchen. Försök igen.'
         : action === 'leave' ? 'Kunde inte lämna matchen. Försök igen.'
-        : 'Kunde inte radera matchen. Försök igen.');
+        : 'Kunde inte radera matchen. Försök igen.'));
     } finally {
       actionPending.current = false;
       setBusy(false);
@@ -100,7 +100,7 @@ export default function MatchDetailsPage() {
         <div className="sport-stack sport-small">
           <span>{selected.hasBall ? 'Boll finns på plats' : 'Ta med boll'}</span>
           <span>{selected.requiresFootballShoes ? 'Fotbollsskor krävs' : 'Fotbollsskor behövs inte'}</span>
-          {selected.ageGroup && <span>Åldersgrupp: {selected.ageGroup.replaceAll('_', '–')}</span>}
+          {selected.ageGroup && <span>Åldersgrupp: {selected.ageGroup === 'all' ? 'alla åldrar' : selected.ageGroup === '18_plus' ? '18+' : selected.ageGroup.replace('_', '–') + ' år'}</span>}
           {selected.refereeStatus && <span>{{none:'Spontanspel utan domare',needed:'Domare behövs',contacted:'Domare är kontaktad',confirmed:'Domare är klar'}[selected.refereeStatus] || selected.refereeStatus}</span>}
           {selected.creatorName && <span className="sport-muted">Arrangör: {selected.creatorName}</span>}
         </div>
@@ -108,16 +108,16 @@ export default function MatchDetailsPage() {
       <section className="sport-panel">
         <div className="sport-row sport-between"><h2>Spelare</h2><strong>{players.length}/{selected.maxPlayers}</strong></div>
         <div className="sport-progress" role="progressbar" aria-label="Anmälda spelare" aria-valuenow={players.length} aria-valuemax={selected.maxPlayers}><span style={{width:Math.min(100,players.length / Math.max(1,selected.maxPlayers)*100)+'%'}}/></div>
-        <div className="sport-players">{players.map((player,index) => <div className="sport-player" key={player.id || index}><PlayerAvatar name={player.name}/><span>{player.name}{player.id === currentUser?.id || player.name === currentUser?.username ? ' · du' : ''}</span></div>)}</div>
-        <p className="sport-muted sport-small">{full ? 'Matchen är full' : Math.max(0,selected.maxPlayers - players.length) + ' platser kvar. Häng med!'}</p>
+        <div className="sport-players">{players.map((player,index) => <div className="sport-player" key={player.id || index}><PlayerAvatar name={player.name}/><span>{player.name}{player.id === currentUser?.id ? ' · du' : ''}</span></div>)}</div>
+        <p className="sport-muted sport-small">{finished ? 'Matchen är spelad' : full ? 'Matchen är full' : freeSpots(selected.maxPlayers - players.length)}</p>
       </section>
       {error && !showPasswordModal && <p className="sport-error" role="alert">{error}</p>}
       <div className="sport-action-panel">
         {member ? <><p className="sport-eyebrow">Du är anmäld</p><button className="sport-button sport-secondary" disabled={busy} onClick={() => perform('leave')}>{busy ? 'Vänta…' : 'Lämna match'}</button></>
-          : <button className="sport-button" disabled={full || busy || !currentUser} onClick={() => selected.isPrivate ? setShowPasswordModal(true) : perform('join')}>{busy ? 'Vänta…' : full ? 'Matchen är full' : 'Gå med i match'}</button>}
+          : <button className="sport-button" disabled={full || finished || busy || !currentUser} onClick={() => selected.isPrivate ? setShowPasswordModal(true) : perform('join')}>{busy ? 'Vänta…' : finished ? 'Matchen är spelad' : full ? 'Matchen är full' : 'Gå med i match'}</button>}
         {creator && <button className="sport-button sport-danger" disabled={busy} onClick={() => perform('delete')}>Radera match</button>}
       </div>
     </>}
-    <PasswordModal open={showPasswordModal} busy={busy} onSubmit={password => perform('join',password)} onClose={() => {if(!busy){setShowPasswordModal(false);setError('');}}} errorText={error || null}/>
+    {showPasswordModal && <PasswordModal busy={busy} onSubmit={password => perform('join',password)} onClose={() => {if(!busy){setShowPasswordModal(false);setError('');}}} errorText={error || null}/>}
   </div>;
 }

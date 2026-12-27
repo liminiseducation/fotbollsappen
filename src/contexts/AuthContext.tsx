@@ -1,160 +1,124 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import type { User, Session, AuthError } from '@supabase/supabase-js';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
-interface UserProfile {
+export interface UserProfile {
   id: string;
-  email: string;
-  name?: string;
+  username: string;
   role: 'admin' | 'user';
-  created_at: string;
+  home_city: string | null;
 }
 
 interface AuthContextType {
-  user: User | null;
-  profile: UserProfile | null;
   session: Session | null;
+  profile: UserProfile | null;
   loading: boolean;
-  signUp: (email: string, password: string, name?: string) => Promise<{ error: AuthError | null; user?: any; profile?: any }>;
-  signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
+  profileError: boolean;
+  recovering: boolean;
+  reloadProfile: () => void;
+  signIn: (email: string, password: string) => Promise<void>;
+  /** Resolves to true when the user must confirm the address by email first. */
+  signUp: (email: string, password: string, username: string) => Promise<boolean>;
   signOut: () => Promise<void>;
-  isAdmin: boolean;
+  requestPasswordReset: (email: string) => Promise<void>;
+  updatePassword: (password: string) => Promise<void>;
+  updateHomeCity: (city: string) => Promise<void>;
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profileError, setProfileError] = useState(false);
+  const [recovering, setRecovering] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const userId = session?.user.id;
 
-  // Fetch user profile from database
-  const fetchProfile = async (userId: string) => {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single();
-
-      if (error) throw error;
-      setProfile(data);
-    } catch (error) {
-      console.error('Error fetching profile:', error);
-      setProfile(null);
-    }
-  };
-
-  // Initialize auth state
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      }
-      setLoading(false);
+    // The previous version kept a user object here and trusted it on startup.
+    try { localStorage.removeItem('grus-gras-user'); } catch { /* storage may be blocked */ }
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
+      setSessionReady(true);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (event === 'SIGNED_OUT') { setRecovering(false); setProfile(null); }
     });
-
-    // Listen for auth changes
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        fetchProfile(session.user.id);
-      } else {
-        setProfile(null);
-      }
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
+    return () => data.subscription.unsubscribe();
   }, []);
 
-  // Return created auth user and profile (if available) so callers can update app state
-  const signUp = async (email: string, password: string, name?: string) => {
-    try {
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: {
-            name: name || '',
-          },
-        },
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    supabase.from('profiles').select('id, username, role, home_city').eq('id', userId).maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        setProfile(data as UserProfile | null);
+        setProfileError(!!error || !data);
       });
+    return () => { active = false; };
+  }, [userId, attempt]);
 
-      if (error) return { error };
+  const reloadProfile = useCallback(() => { setProfileError(false); setAttempt(n => n + 1); }, []);
 
-      let createdProfile: any = null;
-      if (data?.user) {
-        // Optional: Create profile manually if no trigger exists
-        const { data: profileData, error: insertErr } = await supabase
-          .from('profiles')
-          .insert({
-            id: data.user.id,
-            email: data.user.email,
-            name: name || '',
-            role: 'user',
-          })
-          .select()
-          .maybeSingle();
+  async function signIn(email: string, password: string) {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  }
 
-        if (!insertErr && profileData) createdProfile = profileData;
-        // If insert failed (e.g., trigger already created profile), try to read it
-        if (!createdProfile) {
-          try {
-            const { data: fetched } = await supabase.from('profiles').select('*').eq('id', data.user.id).maybeSingle();
-            if (fetched) createdProfile = fetched;
-          } catch (e) {
-            // ignore
-          }
-        }
-      }
-
-      return { error: null, user: data?.user ?? null, profile: createdProfile } as any;
-    } catch (error) {
-      return { error: error as AuthError } as any;
-    }
-  };
-
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
+  async function signUp(email: string, password: string, username: string) {
+    const { data: available, error: nameError } = await supabase.rpc('username_available', { p_username: username });
+    if (nameError) throw nameError;
+    if (!available) throw new Error('username_taken');
+    const { data, error } = await supabase.auth.signUp({
+      email, password, options: { data: { username, adult_confirmed: true }, emailRedirectTo: window.location.origin },
     });
-    return { error };
-  };
+    if (error) throw error;
+    return !data.session;
+  }
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    setProfile(null);
-  };
+  async function signOut() {
+    // Local scope also works without a connection.
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error) throw error;
+  }
 
-  const isAdmin = profile?.role === 'admin';
+  async function requestPasswordReset(email: string) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
+    if (error) throw error;
+  }
 
-  const value = {
-    user,
-    profile,
-    session,
-    loading,
-    signUp,
-    signIn,
-    signOut,
-    isAdmin,
-  };
+  async function updatePassword(password: string) {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    setRecovering(false);
+  }
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  async function updateHomeCity(city: string) {
+    if (!userId) throw new Error('not_authenticated');
+    const { data, error } = await supabase.from('profiles').update({ home_city: city }).eq('id', userId)
+      .select('id, username, role, home_city').single();
+    if (error) throw error;
+    setProfile(data as UserProfile);
+  }
+
+  async function deleteAccount() {
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) throw error;
+    await signOut();
+  }
+
+  const activeProfile = profile && profile.id === userId ? profile : null;
+  const loading = !sessionReady || (!!userId && !activeProfile && !profileError);
+
+  return <AuthContext.Provider value={{ session, profile: activeProfile, loading, profileError, recovering, reloadProfile, signIn, signUp, signOut, requestPasswordReset, updatePassword, updateHomeCity, deleteAccount }}>{children}</AuthContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 }
