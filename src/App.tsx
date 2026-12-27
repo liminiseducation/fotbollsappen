@@ -11,13 +11,14 @@ import AdminGate from './components/AdminGate';
 import MatchListPage from './pages/MatchListPage';
 import CreateMatchPage from './pages/CreateMatchPage';
 import MatchDetailsPage from './pages/MatchDetailsPage';
+import MapPage from './pages/MapPage';
+import MyMatchesPage from './pages/MyMatchesPage';
+import ProfilePage from './pages/ProfilePage';
 import './lib/supabase';
 import './App.css';
 
-function InnerRouter() {
+function RequireAuthAndCity({ children }: { children: React.ReactNode }) {
   const { authInitialized, currentUser } = useMatches();
-
-  function RequireAuthAndCity({ children }: { children: React.ReactNode }) {
     if (!authInitialized) {
       return <div className="loading">Laddar…</div>;
     }
@@ -34,7 +35,8 @@ function InnerRouter() {
     return <>{children}</>;
   }
 
-  // Define all routes; auth routes are always available, app routes wrapped by RequireAuthAndCity
+function InnerRouter() {
+  // Keep the route guard identity stable when match state changes.
   return (
     <Routes>
       <Route path="/auth" element={<AuthPage />} />
@@ -43,6 +45,9 @@ function InnerRouter() {
 
       <Route path="/admin" element={<RequireAuthAndCity><AdminGate><AppLayout><AdminPage /></AppLayout></AdminGate></RequireAuthAndCity>} />
       <Route path="/create" element={<RequireAuthAndCity><AppLayout><CreateMatchPage /></AppLayout></RequireAuthAndCity>} />
+      <Route path="/map" element={<RequireAuthAndCity><AppLayout><MapPage /></AppLayout></RequireAuthAndCity>} />
+      <Route path="/matches" element={<RequireAuthAndCity><AppLayout><MyMatchesPage /></AppLayout></RequireAuthAndCity>} />
+      <Route path="/profile" element={<RequireAuthAndCity><AppLayout><ProfilePage /></AppLayout></RequireAuthAndCity>} />
       <Route path="/match/:id" element={<RequireAuthAndCity><AppLayout><MatchDetailsPage /></AppLayout></RequireAuthAndCity>} />
       <Route path="/" element={<RequireAuthAndCity><AppLayout><MatchListPage /></AppLayout></RequireAuthAndCity>} />
 

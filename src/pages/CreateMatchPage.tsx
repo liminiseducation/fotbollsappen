@@ -68,6 +68,7 @@ function CreateMatchPage() {
   const [trainingParticipants, setTrainingParticipants] = useState<number | null>(null);
 
   const [ageGroupTouched, setAgeGroupTouched] = useState<boolean>(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Persist form to sessionStorage on change so it survives remounts/refreshes
   useEffect(() => {
@@ -88,6 +89,7 @@ function CreateMatchPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     // Validate age group
     if (!formData.ageGroup) {
       setAgeGroupTouched(true);
@@ -106,7 +108,7 @@ function CreateMatchPage() {
       }
     }
 
-    console.log('Creating match with data:', formData);
+    setSubmitting(true);
     
     try {
       const maxPlayersToUse = formData.playStyle === 'träning' ? trainingParticipants ?? parseInt(formData.maxPlayers, 10) : parseInt(formData.maxPlayers, 10);
@@ -135,7 +137,6 @@ function CreateMatchPage() {
       }
 
       const inserted = await addMatch(payload, user?.id, user?.username);
-      console.log('Match created, inserted:', inserted);
       if (!inserted || !inserted.id) {
         console.error('CreateMatch: addMatch returned no id:', inserted);
         alert('Match skapades men servern returnerade inget id. Försök uppdatera sidan eller kontakta support.');
@@ -167,6 +168,8 @@ function CreateMatchPage() {
       console.error('Failed to create match:', err);
       const msg = ((err as any)?.message) || String(err) || 'Kunde inte skapa matchen.';
       alert(`Kunde inte skapa matchen: ${msg}`);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -474,7 +477,7 @@ function CreateMatchPage() {
 
         <div className="form-actions">
           <button type="button" className="cancel-button" onClick={handleCancel}>Avbryt</button>
-          <button type="submit" className="submit-button" disabled={!formData.ageGroup}>Starta matchen</button>
+          <button type="submit" className="submit-button" disabled={!formData.ageGroup || submitting}>{submitting ? 'Skapar match…' : 'Publicera match'}</button>
         </div>
       </form>
     </div>

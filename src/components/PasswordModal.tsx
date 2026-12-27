@@ -7,9 +7,10 @@ type Props = {
   onSubmit: (password: string) => void;
   onClose: () => void;
   errorText?: string | null;
+  busy?: boolean;
 };
 
-export default function PasswordModal({ open, initialPassword = '', onSubmit, onClose, errorText = null }: Props) {
+export default function PasswordModal({ open, initialPassword = '', onSubmit, onClose, errorText = null, busy = false }: Props) {
   const [value, setValue] = useState(initialPassword || '');
 
   useEffect(() => setValue(initialPassword || ''), [initialPassword]);
@@ -18,7 +19,7 @@ export default function PasswordModal({ open, initialPassword = '', onSubmit, on
 
   return (
     <div className="city-modal-overlay">
-      <div className="city-modal">
+      <div className="city-modal" role="dialog" aria-modal="true" aria-label="Privat match">
         <h3>Privat match</h3>
         <p style={{ marginTop: 0 }}>Ange lösenord för att gå med i matchen</p>
         <input
@@ -39,13 +40,14 @@ export default function PasswordModal({ open, initialPassword = '', onSubmit, on
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <button
             className="user-setup-button"
+            disabled={busy}
             onClick={() => {
               onSubmit(value || '');
             }}
           >
-            Gå med
+            {busy ? 'Vänta…' : 'Gå med'}
           </button>
-          <button className="add-area-button" onClick={onClose}>Avbryt</button>
+          <button className="add-area-button" disabled={busy} onClick={onClose}>Avbryt</button>
         </div>
       </div>
     </div>

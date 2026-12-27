@@ -16,7 +16,6 @@ export default function LoginPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    console.info('[login] submit', { username, password });
     if (!username.trim()) {
       setError('Ange användarnamn');
       return;
@@ -30,7 +29,6 @@ export default function LoginPage() {
         .eq('username', uname)
         .maybeSingle();
 
-      console.info('[login] db lookup result', { data, error });
 
       if (error) {
         console.error('Supabase select error:', error);
@@ -46,7 +44,6 @@ export default function LoginPage() {
       }
 
       const ok = await verifyPassword(data.password_hash || '', password);
-      console.info('[login] password verify', ok);
       if (!ok) {
         setError('Felaktigt användarnamn eller lösenord');
         setLoading(false);
@@ -55,7 +52,6 @@ export default function LoginPage() {
 
       const userObj = { id: data.id, username: data.username, role: data.role || 'user', homeCity: data.home_city || undefined };
       setCurrentUser(userObj);
-      console.info('[login] setCurrentUser', userObj);
       navigate('/');
     } catch (err) {
       console.error(err);
@@ -82,6 +78,7 @@ export default function LoginPage() {
             <label htmlFor="username">Användarnamn</label>
             <input
               id="username"
+              autoComplete="username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -94,6 +91,7 @@ export default function LoginPage() {
             <label htmlFor="password">Lösenord</label>
             <input
               id="password"
+              autoComplete="current-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

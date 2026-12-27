@@ -1,66 +1,11 @@
 import { Link } from 'react-router-dom';
 import type { Match } from '../types';
-import './MatchCard.css';
-
-interface MatchCardProps {
-  match: Match;
+import { useMatches } from '../contexts/MatchContext';
+import { isParticipant, matchDateLabel, matchFormat } from '../utils/matchView';
+import PitchArt from './PitchArt';
+export default function MatchCard({match,featured=false}:{match:Match;featured?:boolean}){
+ const {currentUser}=useMatches();const joined=isParticipant(match,currentUser);const full=match.players.length>=match.maxPlayers;const progress=match.maxPlayers>0?Math.min(100,match.players.length/match.maxPlayers*100):0;
+ return <article className={'sport-match-card '+(featured?'sport-featured':'')}>
+ {featured&&<Link to={'/match/'+match.id} className="sport-match-art" tabIndex={-1} aria-hidden="true"><PitchArt compact/><span className="sport-badge">{joined?'Du är med':full?'Fullbokad':'Nästa avspark'}</span></Link>}
+ <div className="sport-match-content"><Link to={'/match/'+match.id} className="sport-match-title"><h2>{match.title}</h2></Link><p className="sport-meta">{matchDateLabel(match)} · {match.time.slice(0,5)} · {match.area||match.city}</p><p className="sport-meta">{matchFormat(match)} · {match.surface}{match.isPrivate?' · Privat':''}</p><div className="sport-progress" role="progressbar" aria-label="Anmälda spelare" aria-valuenow={match.players.length} aria-valuemax={match.maxPlayers} aria-valuemin={0}><span style={{width:progress+'%'}}/></div><div className="sport-row sport-between"><span className="sport-muted sport-small">{match.players.length}/{match.maxPlayers} spelare</span><Link to={'/match/'+match.id} className="sport-button sport-small-button">{joined||full?'Visa match':'Gå med'}</Link></div></div></article>;
 }
-
-function MatchCard({ match }: MatchCardProps) {
-  
-
-  return (
-    <Link to={`/match/${match.id}`} className="match-card">
-      <div className="match-card-header">
-        <span className="status-badge status-open">ÖPPEN</span>
-      </div>
-
-      <h2 className="match-title">{match.title}</h2>
-      
-      {match.description && (
-        <p className="match-description">{match.description}</p>
-      )}
-
-      <div className="match-chips">
-        <span className="chip">{match.surface}</span>
-        <span className="chip">
-          {match.hasBall ? 'Boll finns' : 'Boll saknas'}
-        </span>
-        {match.ageGroup && (
-          <span className="chip">Ålder: {(
-            match.ageGroup === '6_9' ? '6–9 år' :
-            match.ageGroup === '10_12' ? '10–12 år' :
-            match.ageGroup === '13_15' ? '13–15 år' :
-            match.ageGroup === '16_18' ? '16–18 år' :
-            match.ageGroup === '18_plus' ? '18+' :
-            match.ageGroup === 'all' ? 'Alla åldrar' : match.ageGroup
-          )}</span>
-        )}
-        {match.playStyle && (
-          <span className="chip chip-play-style">
-            {match.playStyle.charAt(0).toUpperCase() + match.playStyle.slice(1)}
-          </span>
-        )}
-      </div>
-
-      <div className="match-players">
-        <span className="player-count">
-          {match.players.length} / {match.maxPlayers} spelare
-        </span>
-      </div>
-
-      <div className="match-footer">
-        <div className="match-time">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5"/>
-            <path d="M8 4v4l3 2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-          </svg>
-          <span>{match.time}</span>
-        </div>
-      </div>
-      <div className="match-actions" />
-    </Link>
-  );
-}
-
-export default MatchCard;

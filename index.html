@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#07352b">
   <link rel="manifest" href="/manifest.json">
   <title>Fotbollsappen – uppdatering pågår</title>
-  <style>
+  <style id="maintenance-styles">
     * { box-sizing: border-box }
     body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center;
       background: radial-gradient(ellipse at top, #165c45, #07352b 70%); color: white;
@@ -22,7 +22,7 @@
   </style>
 </head>
 <body>
-  <!-- Tillfälligt underhåll. Återställ föregående index.html när appen öppnar igen. -->
+  <!-- Underhåll är standard. Appstart styrs av VITE_MAINTENANCE_MODE vid bygge. -->
   <main>
     <strong>Fotbollsappen</strong>
     <svg viewBox="0 0 240 144" fill="none" stroke="#92d6ae" stroke-width="2" aria-hidden="true">
@@ -35,5 +35,6 @@
     <p>Appen är tillfälligt stängd medan vi jobbar på en ny version. Kom gärna tillbaka lite senare!</p>
     <form action="/" method="get"><button type="submit">Försök igen</button></form>
   </main>
+  <script type="module" src="/src/bootstrap.ts"></script>
 </body>
 </html>
