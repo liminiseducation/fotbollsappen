@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import './CityChangeModal.css';
 
 type Props = {
-  open: boolean;
   initialCity?: string;
   onSave: (city: string) => void;
   onClose: () => void;
@@ -10,12 +9,8 @@ type Props = {
   error?: string;
 };
 
-export default function CityChangeModal({ open, initialCity = '', onSave, onClose, busy = false, error = '' }: Props) {
+export default function CityChangeModal({ initialCity = '', onSave, onClose, busy = false, error = '' }: Props) {
   const [value, setValue] = useState(initialCity || '');
-
-  useEffect(() => setValue(initialCity || ''), [initialCity]);
-
-  if (!open) return null;
 
   return (
     <div className="city-modal-overlay">
@@ -27,6 +22,7 @@ export default function CityChangeModal({ open, initialCity = '', onSave, onClos
           onChange={(e) => setValue(e.target.value)}
           placeholder="Ange stad eller ort"
           autoFocus
+          maxLength={50}
           aria-label="Hemstad"
         />
         {error && <p className="sport-error" role="alert">{error}</p>}

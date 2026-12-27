@@ -1,21 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import './CityChangeModal.css';
 
 type Props = {
-  open: boolean;
-  initialPassword?: string;
   onSubmit: (password: string) => void;
   onClose: () => void;
   errorText?: string | null;
   busy?: boolean;
 };
 
-export default function PasswordModal({ open, initialPassword = '', onSubmit, onClose, errorText = null, busy = false }: Props) {
-  const [value, setValue] = useState(initialPassword || '');
-
-  useEffect(() => setValue(initialPassword || ''), [initialPassword]);
-
-  if (!open) return null;
+export default function PasswordModal({ onSubmit, onClose, errorText = null, busy = false }: Props) {
+  const [value, setValue] = useState('');
 
   return (
     <div className="city-modal-overlay">
@@ -27,6 +21,8 @@ export default function PasswordModal({ open, initialPassword = '', onSubmit, on
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="Lösenord"
+          aria-label="Matchens lösenord"
+          autoComplete="off"
           type="password"
           autoFocus
         />

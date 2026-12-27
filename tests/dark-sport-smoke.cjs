@@ -1,122 +1,152 @@
-/* Local UI smoke test. All remote requests are intercepted; no real user data. */
+/* Klickar igenom appen i mobilstorlek mot testdata (src/demo). Ingen riktig
+   databas nås. Kör: npm run test:ui (kräver Playwright och Chromium). */
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const baseURL = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173';
+const fs = require('node:fs');
+const shots = process.env.SCREENSHOT_DIR;
+process.env.VITE_MAINTENANCE_MODE = 'false';
+process.env.VITE_DEMO_MODE = 'true';
 (async () => {
   const { createServer } = await import('vite');
   const server = await createServer({ server: { host: '127.0.0.1', port: 4173, strictPort: true } });
   await server.listen();
-  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--no-sandbox'], headless: true });
+  const baseURL = 'http://127.0.0.1:4173';
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--no-sandbox'] });
+  const checks = [];
+  const check = async (name, run) => { await run(); checks.push(name); };
   try {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'sv-SE', timezoneId: 'Europe/Stockholm' });
     const page = await context.newPage();
-    const errors = [];
+    page.setDefaultTimeout(8000);
+    const errors = [], outside = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.clock.setFixedTime(new Date('2026-12-27T12:00:00Z'));
-    const player = { id: 'test-user', player_id: 'test-user', player_name: 'Testspelare' };
-    let rows = [
-      { id: 'zinken', title: 'Kvällslir på Zinken', date: '2026-12-27', time: '18:00', max_players: 14, surface: 'Konstgräs', has_ball: true, area: 'Stockholm', city: 'Stockholm', created_by: 'host', match_players: [], latitude: 59.317, longitude: 18.05 },
-      { id: 'tomorrow', title: 'Måndagslir', date: '2026-12-28', time: '18:00', max_players: 10, surface: 'Grus', area: 'Stockholm', city: 'Stockholm', match_players: [] },
-      { id: 'private', title: 'Privat kvällslir', date: '2026-12-27', time: '19:00', max_players: 10, surface: 'Konstgräs', area: 'Stockholm', city: 'Stockholm', is_private: true, match_players: [] },
-      { id: 'full', title: 'Fullbokad match', date: '2026-12-27', time: '20:00', max_players: 2, surface: 'Grus', area: 'Stockholm', city: 'Stockholm', match_players: [{id:'a',player_name:'A'},{id:'b',player_name:'B'}] },
-    ];
-    let joins = 0, creates = 0, cityWrites = 0;
-    let failCity = true;
-    await context.route('**/*', async route => {
-      const request = route.request();
-      const url = new URL(request.url());
-      if (url.origin === new URL(baseURL).origin) return route.continue();
-      if (url.hostname !== 'example.supabase.co') return route.fulfill({ status: 200, body: '' });
-      const payload = request.postDataJSON();
-      let data = [], status = 200;
-      if (url.pathname.endsWith('/rpc/join_match_secure')) {
-        joins++;
-        const row = rows.find(m => m.id === payload.p_match_id);
-        if (row.is_private && payload.p_password !== 'testpass') { status = 400; data = {message:'invalid password'}; }
-        else { row.match_players.push(player); data = true; }
-      } else if (url.pathname.endsWith('/matches')) {
-        if (request.method() === 'POST') { creates++; const input = Array.isArray(payload) ? payload[0] : payload; data = { ...input, id: 'created', match_players: [] }; rows.push(data); }
-        else { const id = url.searchParams.get('id')?.replace('eq.',''); data = id ? rows.find(m=>m.id===id) || null : rows; }
-      } else if (url.pathname.endsWith('/match_players')) {
-        if (request.method() === 'DELETE') { const id = url.searchParams.get('match_id')?.replace('eq.',''); rows.find(m=>m.id===id).match_players = []; data = null; }
-        else if (request.method() === 'POST') { const input = Array.isArray(payload) ? payload[0] : payload; rows.find(m=>m.id===input.match_id)?.match_players.push(player); data = input; }
-      } else if (url.pathname.endsWith('/users') && request.method() === 'PATCH') {
-        cityWrites++;
-        if (failCity) { status = 500; data = { message: 'Test network error' }; } else data = null;
-      }
-      await route.fulfill({ status, contentType:'application/json', body: JSON.stringify(data) });
+    await page.clock.setFixedTime(new Date('2026-12-29T12:00:00Z'));
+    await context.route(url => !url.href.startsWith(baseURL), route => { outside.push(route.request().url()); return route.fulfill({ status: 200, contentType: 'text/html', body: '' }); });
+    const shot = async name => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true }); } };
+    const button = name => page.getByRole('button', { name, exact: true });
+    const link = name => page.getByRole('link', { name, exact: true });
+    const heading = name => page.getByRole('heading', { name, exact: true });
+    const nav = name => page.getByRole('navigation').getByRole('link', { name, exact: true }).click();
+    const alertText = text => page.getByRole('alert').filter({ hasText: text }).waitFor();
+    const offline = value => page.evaluate(v => { window.__demoOffline = v; }, value);
+
+    await check('skyddade sidor kräver inloggning', async () => {
+      // Den gamla versionen litade på en sparad användare i webbläsaren.
+      await page.goto(baseURL);
+      await page.evaluate(() => localStorage.setItem('grus-gras-user', JSON.stringify({ id: 'x', username: 'Falsk', homeCity: 'Stockholm', role: 'admin' })));
+      await page.goto(baseURL + '/?gammal=1#/admin');
+      await link('Skapa konto').waitFor(); await shot('01-valkommen');
+      assert.equal(await page.evaluate(() => localStorage.getItem('grus-gras-user')), null);
     });
-    await page.goto(baseURL);
-    await page.getByRole('link', {name:'Logga in',exact:true}).click();
-    await page.locator('#username').waitFor();
-    await page.evaluate(() => { localStorage.setItem('grus-gras-user',JSON.stringify({id:'test-user',username:'Testspelare',homeCity:'Stockholm',role:'user'})); localStorage.setItem('grus-gras-selected-area','stockholm'); });
-    await page.goto(baseURL + '/?ui-test=1#/');
-    await page.getByRole('heading',{name:'Kvällslir på Zinken'}).waitFor();
-    await page.getByRole('button',{name:'Imorgon',exact:true}).click();
-    await page.getByRole('heading',{name:'Måndagslir'}).waitFor();
-    assert.equal(await page.getByRole('heading',{name:'Kvällslir på Zinken'}).count(),0);
-    await page.getByRole('button',{name:'Idag',exact:true}).click();
-    await page.getByRole('heading',{name:'Kvällslir på Zinken'}).click();
-    await page.getByRole('button',{name:'Gå med i match',exact:true}).click();
-    await page.getByRole('button',{name:'Lämna match'}).waitFor();
-    assert.equal(joins,1);
-    await page.getByRole('button',{name:'Lämna match'}).click();
-    await page.getByRole('button',{name:'Gå med i match',exact:true}).waitFor();
-    await page.goto(baseURL + '/#/match/private');
-    await page.getByRole('button',{name:'Gå med i match',exact:true}).click();
-    await page.getByPlaceholder('Lösenord').fill('wrong');
-    await page.getByRole('button',{name:'Gå med',exact:true}).click();
-    await page.getByRole('alert').filter({hasText:'Fel lösenord'}).waitFor();
-    await page.getByPlaceholder('Lösenord').fill('testpass');
-    await page.getByRole('button',{name:'Gå med',exact:true}).click();
-    await page.getByRole('button',{name:'Lämna match'}).waitFor();
-    await page.goto(baseURL + '/#/match/full');
-    assert.equal(await page.getByRole('button',{name:'Matchen är full',exact:true}).isDisabled(),true);
-    await page.getByRole('link',{name:'Matcher',exact:true}).click();
-    await page.getByRole('heading',{name:'Privat kvällslir'}).waitFor();
-    await page.getByRole('link',{name:'Karta',exact:true}).click();
-    await page.getByTitle('Karta över Kvällslir på Zinken').waitFor();
-    await page.getByRole('button',{name:'Måndagslir'}).click();
-    await page.getByRole('heading',{name:'Välj var du vill lira'}).waitFor();
-    await page.getByRole('link',{name:'Profil',exact:true}).click();
-    await page.getByRole('button',{name:'Ändra hemstad'}).click();
-    await page.getByRole('textbox',{name:'Hemstad'}).fill('Malmö');
-    await page.getByRole('button',{name:'Spara',exact:true}).click();
-    await page.getByRole('dialog').getByRole('alert').waitFor();
-    failCity = false;
-    await page.getByRole('button',{name:'Spara',exact:true}).click();
-    await page.getByRole('dialog').waitFor({state:'hidden'});
-    assert.equal(cityWrites,2);
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('grus-gras-user')).homeCity),'Malmö');
-    await page.getByRole('link',{name:'Skapa match',exact:true}).click();
-    await page.locator('#title').fill('Testmatch skapad');
-    await page.locator('#date').fill('2026-12-28');
-    await page.locator('#time').fill('18:30');
-    await page.locator('#playStyle').selectOption('spontanspel');
-    await page.locator('#ageGroup').selectOption('all');
-    await page.getByRole('button',{name:'Publicera match'}).click();
-    await page.getByRole('heading',{name:'Testmatch skapad',exact:true}).waitFor();
-    assert.equal(creates,1);
-    const layouts = [];
-    for (const width of [320,390,430]) {
-      await page.setViewportSize({width,height:844});
-      for (const path of ['/', '/map','/matches','/profile','/create','/match/zinken','/auth','/auth/login','/auth/register']) {
-        await page.goto(baseURL + '/#' + path);
-        await page.locator('h1,h2,input').first().waitFor();
-        const overflow = await page.evaluate(()=>document.documentElement.scrollWidth > innerWidth);
-        assert.equal(overflow,false,'Horizontal overflow: '+width+' '+path);
-        layouts.push(width+' '+path);
-      }
-    }
-    await page.setViewportSize({width:390,height:844});
-    await page.goto(baseURL + '/#/');
-    await page.getByRole('heading',{name:'Kvällslir på Zinken'}).waitFor();
-    await page.screenshot({path:'/tmp/fotboll-home.png',fullPage:true});
-    await page.getByRole('link',{name:'Skapa match',exact:true}).click();
-    await page.getByRole('button',{name:'Publicera match'}).waitFor();
-    assert.equal(await page.locator('.sport-create-link').evaluate(el=>getComputedStyle(el).color),'rgb(16, 18, 11)');
-    await page.screenshot({path:'/tmp/fotboll-create.png',fullPage:true});
-    assert.deepEqual(errors,[]);
-    console.log(JSON.stringify({passed:true,checks:['welcome/login navigation','day filters','join/leave','private password error/success','full match disabled','my matches','map selection','profile error/success','create match','27 mobile layout checks','no browser exceptions'],joins,creates,cityWrites,layouts:layouts.length}));
-  } finally { await browser.close(); await server.close(); }
-})().catch(error=>{console.error(error);process.exit(1);});
+    await check('registrering: upptaget namn, upptagen e-post, val av stad', async () => {
+      await link('Skapa konto').click(); await heading('Skapa konto').waitFor(); await shot('02-skapa-konto');
+      await page.getByLabel('Användarnamn').fill('Elin');
+      await page.getByLabel('E-post').fill('ny@example.com');
+      await page.getByLabel('Lösenord').fill('langtlosen');
+      await button('Skapa konto').click(); await alertText('upptaget');
+      await page.getByLabel('Användarnamn').fill('Nykomling');
+      await button('Skapa konto').click();
+      await heading('Vilken stad eller ort bor du i?').waitFor(); await shot('03-valj-stad');
+      await page.getByLabel('Stad eller ort').fill('Kiruna'); await button('Fortsätt').click();
+      await heading('Planen väntar.').waitFor(); await shot('04-tom-lista');
+    });
+    await check('utloggning, glömt lösenord och fel lösenord', async () => {
+      await nav('Profil'); await button('Logga ut').click();
+      await link('Logga in').click(); await link('Glömt lösenordet?').click(); await heading('Glömt lösenordet?').waitFor();
+      await page.getByLabel('E-post').fill('ny@example.com'); await button('Skicka länk').click();
+      await heading('Kolla mejlen').waitFor(); await link('Till inloggningen').click(); await heading('Logga in').waitFor();
+      await page.getByLabel('E-post').fill('test@example.com'); await page.getByLabel('Lösenord').fill('fel');
+      await button('Logga in').click(); await alertText('Fel e-post eller lösenord'); await shot('05-fel-losenord');
+      await page.getByLabel('Lösenord').fill('langtlosen'); await button('Logga in').click();
+      await heading('Kvällslir på Zinken').waitFor(); await shot('06-hem');
+    });
+    await check('inloggningen finns kvar efter omladdning', async () => { await page.reload(); await heading('Kvällslir på Zinken').waitFor(); });
+    await check('datumfilter', async () => {
+      await button('Imorgon').click(); await heading('Gärdet plan 3').waitFor();
+      assert.equal(await heading('Kvällslir på Zinken').count(), 0);
+      await button('Alla').click(); await heading('Torsdagsträning').waitFor();
+      assert.equal(await heading('Gårdagens match').count(), 0);
+      await button('Idag').click();
+    });
+    await check('gå med och lämna', async () => {
+      await heading('Kvällslir på Zinken').click(); await button('Gå med i match').click();
+      await button('Lämna match').waitFor(); await page.getByText('Testspelare · du').waitFor(); await shot('07-anmald');
+      await button('Lämna match').click(); await button('Gå med i match').waitFor();
+      await button('Gå med i match').click(); await button('Lämna match').waitFor();
+      assert.equal(await button('Radera match').count(), 0, 'Bara arrangören får radera');
+    });
+    await check('privat match: fel och rätt lösenord', async () => {
+      await page.goto(baseURL + '/#/match/privat'); await button('Gå med i match').click();
+      await page.getByLabel('Matchens lösenord').fill('nej'); await button('Gå med').click();
+      await alertText('Fel lösenord'); await shot('08-privat');
+      await page.getByLabel('Matchens lösenord').fill('boll'); await button('Gå med').click(); await button('Lämna match').waitFor();
+    });
+    await check('full, spelad och okänd match', async () => {
+      await page.goto(baseURL + '/#/match/full'); assert.equal(await button('Matchen är full').isDisabled(), true);
+      await page.goto(baseURL + '/#/match/historik'); assert.equal(await button('Matchen är spelad').isDisabled(), true);
+      await page.goto(baseURL + '/#/match/finns-inte'); await heading('Matchen hittades inte').waitFor();
+    });
+    await check('karta', async () => {
+      await nav('Karta'); await page.getByTitle('Karta över Kvällslir på Zinken').waitFor();
+      await page.getByRole('button', { name: 'Torsdagsträning' }).click(); await heading('Välj var du vill lira').waitFor(); await shot('09-karta');
+    });
+    await check('skapa privat match i en annan stad', async () => {
+      await nav('Skapa match'); await shot('10-skapa');
+      await page.locator('#area').fill('Göteborg'); await page.locator('#title').fill('Heden plan 2');
+      await page.getByLabel('Privat match').check(); await page.getByLabel('Lösenord för privat match').fill('hemligt');
+      await page.locator('#date').fill('2026-12-29'); await page.locator('#time').fill('10:00');
+      await page.locator('#ageGroup').selectOption('all'); await button('Publicera match').click();
+      await alertText('Tiden har redan passerat');
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('createMatchForm').includes('hemligt')), false);
+      await page.locator('#date').fill('2027-01-02'); await button('Publicera match').click();
+      await heading('Heden plan 2').waitFor(); await button('Lämna match').waitFor();
+      await page.getByText('Göteborg').first().waitFor();
+    });
+    await check('mina matcher visar alla städer', async () => { await nav('Matcher'); await heading('Heden plan 2').waitFor(); await heading('Privat kvällslir').waitFor(); await shot('11-mina-matcher'); await button('Historik').click(); await heading('Ingen historik här ännu').waitFor(); });
+    await check('radera egen match', async () => {
+      await button('Kommande').click(); await heading('Heden plan 2').click();
+      page.once('dialog', dialog => dialog.accept()); await button('Radera match').click();
+      await heading('Redo att lira?').waitFor(); await nav('Matcher'); await heading('Privat kvällslir').waitFor();
+      assert.equal(await heading('Heden plan 2').count(), 0);
+    });
+    await check('byt stad från startsidan, med och utan anslutning', async () => {
+      await nav('Hem'); await page.getByRole('link', { name: /^Byt stad/ }).click();
+      await page.getByLabel('Hemstad').fill('Malmö'); await offline(true); await button('Spara').click(); await alertText('Kunde inte spara din stad');
+      await offline(false); await button('Spara').click(); await page.getByRole('dialog').waitFor({ state: 'hidden' }); await shot('12-profil');
+      await nav('Hem'); await heading('Planen väntar.').waitFor();
+      await page.goto(baseURL + '/#/profile?stad=byt'); await page.getByLabel('Hemstad').fill('stockholm'); await button('Spara').click();
+      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+      await nav('Hem'); await heading('Kvällslir på Zinken').waitFor();
+    });
+    await check('tappad anslutning vid start ger felmeddelande', async () => {
+      await page.addInitScript(() => { if (sessionStorage.getItem('offline')) window.__demoOffline = true; });
+      await page.evaluate(() => sessionStorage.setItem('offline', '1')); await page.reload();
+      await heading('Kunde inte hämta din profil').waitFor(); await shot('13-ingen-anslutning');
+      await page.evaluate(() => sessionStorage.removeItem('offline')); await offline(false); await button('Försök igen').click();
+      await heading('Kvällslir på Zinken').waitFor();
+    });
+    await check('administration är stängd för spelare', async () => { await page.goto(baseURL + '/#/admin'); await page.getByText('Endast administratörer').waitFor(); });
+    await check('inget sticker ut eller göms i 320, 390 och 430 px', async () => {
+      const measure = async label => {
+        const problems = await page.evaluate(() => {
+          const out = [];
+          if (document.documentElement.scrollWidth > innerWidth) out.push('sidan är för bred');
+          for (const el of document.querySelectorAll('button, .sport-button, .sport-nav a')) {
+            const r = el.getBoundingClientRect();
+            if (r.width && (r.height < 43.5 || r.left < 0 || r.right > innerWidth + 1)) out.push(`${el.textContent.trim() || el.getAttribute('aria-label')} ${Math.round(r.width)}x${Math.round(r.height)}`);
+          }
+          return out;
+        });
+        assert.deepEqual(problems, [], label);
+      };
+      const sizes = async paths => { for (const width of [320, 390, 430]) { await page.setViewportSize({ width, height: 844 }); for (const path of paths) { await page.goto(baseURL + '/#' + path); await page.locator('h1,h2').first().waitFor(); await page.waitForTimeout(200); await measure(width + ' ' + path); } } };
+      await sizes(['/', '/map', '/matches', '/profile', '/create', '/match/zinken']);
+      await page.setViewportSize({ width: 390, height: 844 }); await nav('Profil'); await button('Logga ut').click(); await link('Logga in').waitFor();
+      await sizes(['/auth', '/auth/login', '/auth/register', '/auth/forgot']);
+    });
+    assert.deepEqual(errors, []);
+    assert.deepEqual(outside.filter(url => !url.startsWith('https://www.openstreetmap.org/')), [], 'Testdata får inte nå nätet');
+    console.log(checks.map(name => 'ok   ' + name).join('\n'));
+  } catch (error) { console.log(checks.map(name => 'ok   ' + name).join('\n')); throw error; }
+  finally { await browser.close(); await server.close(); }
+})().catch(error => { console.error(error); process.exit(1); });

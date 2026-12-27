@@ -1,26 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
+import { demoFetch } from '../demo/demoBackend';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+// Demo builds never contact a real backend. Vite replaces the flag at build
+// time, so the demo code is left out of every other build.
+export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 
-if (!supabaseUrl || !supabaseAnonKey) {
-  console.error(
-    '❌ ERROR: Missing Supabase environment variables!\n\n' +
-    'Required variables:\n' +
-    '  - VITE_SUPABASE_URL\n' +
-    '  - VITE_SUPABASE_ANON_KEY\n\n' +
-    'Please add them to vite-project/.env file.\n' +
-    'See SUPABASE_SETUP.md for instructions.'
-  );
-  throw new Error('Missing required Supabase environment variables');
+const url = DEMO_MODE ? 'https://demo.invalid' : import.meta.env.VITE_SUPABASE_URL;
+const key = DEMO_MODE ? 'demo' : import.meta.env.VITE_SUPABASE_ANON_KEY;
+if (!url || !key) {
+  throw new Error('VITE_SUPABASE_URL och VITE_SUPABASE_ANON_KEY saknas. Se SUPABASE_SETUP.md.');
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-  },
+export const supabase = createClient(url, key, {
+  // PKCE returns its code in the query string and leaves the hash to the router.
+  auth: { persistSession: true, autoRefreshToken: !DEMO_MODE, detectSessionInUrl: true, flowType: 'pkce' },
+  global: DEMO_MODE ? { fetch: demoFetch } : {},
 });
-
-console.log('SUPABASE CLIENT LOADED');

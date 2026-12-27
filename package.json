@@ -9,7 +9,10 @@
     "generate:icons": "node scripts/generate-icons.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "demo": "VITE_MAINTENANCE_MODE=false VITE_DEMO_MODE=true vite",
+    "test:ui": "node tests/dark-sport-smoke.cjs",
+    "test:db": "supabase/tests/run.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.88.0",

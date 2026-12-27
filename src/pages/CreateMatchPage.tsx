@@ -2,6 +2,8 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMatches } from '../contexts/MatchContext';
 import type { User } from '../types';
+import { errorText } from '../utils/errors';
+import { localDate } from '../utils/matchView';
 import './CreateMatchPage.css';
 
 // Predefined location suggestions removed for public/native release.
@@ -9,7 +11,6 @@ import './CreateMatchPage.css';
 type CreateMatchFormState = {
   title: string;
   area: string;
-  city: string;
   date: string;
   time: string;
   maxPlayers: string;
@@ -26,7 +27,7 @@ type CreateMatchFormState = {
 
 function CreateMatchPage() {
   const navigate = useNavigate();
-  const { addMatch, currentUser, joinMatch } = useMatches();
+  const { addMatch, currentUser } = useMatches();
 
   const user: User | null = currentUser || null;
   const homeCity = user?.homeCity || '';
@@ -36,7 +37,6 @@ function CreateMatchPage() {
   const defaultForm: CreateMatchFormState = {
     title: '',
     area: homeCity,
-    city: '',
     date: '',
     time: '',
     maxPlayers: '10',
@@ -58,7 +58,7 @@ function CreateMatchPage() {
         const parsed = JSON.parse(raw) as Partial<CreateMatchFormState>;
         return { ...defaultForm, ...parsed } as CreateMatchFormState;
       }
-    } catch (err) {
+    } catch {
       // ignore parse errors
     }
     return defaultForm;
@@ -69,12 +69,14 @@ function CreateMatchPage() {
 
   const [ageGroupTouched, setAgeGroupTouched] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   // Persist form to sessionStorage on change so it survives remounts/refreshes
   useEffect(() => {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(formData));
-    } catch (err) {
+      // The match password stays out of browser storage.
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ ...formData, password: '' }));
+    } catch {
       // ignore storage errors
     }
   }, [formData]);
@@ -82,7 +84,7 @@ function CreateMatchPage() {
   const clearSavedForm = () => {
     try {
       sessionStorage.removeItem(STORAGE_KEY);
-    } catch (err) {
+    } catch {
       // ignore
     }
   };
@@ -90,90 +92,33 @@ function CreateMatchPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    // Validate age group
-    if (!formData.ageGroup) {
-      setAgeGroupTouched(true);
-      alert('Vänligen välj en åldersgrupp.');
-      return;
-    }
-    // Validate training participants only on submit per requirements
-    if (formData.playStyle === 'träning') {
-      if (trainingParticipants === null) {
-        alert('Ange antal deltagare för träning (min 2).');
-        return;
-      }
-      if (trainingParticipants < 2 || trainingParticipants > 50) {
-        alert('Antal deltagare för träning måste vara mellan 2 och 50.');
-        return;
-      }
-    }
+    setError('');
+    if (!formData.ageGroup) { setAgeGroupTouched(true); setError('Välj en åldersgrupp.'); return; }
+    const training = formData.playStyle === 'träning';
+    const maxPlayers = training ? trainingParticipants : parseInt(formData.maxPlayers, 10);
+    if (!maxPlayers || maxPlayers < 2 || maxPlayers > 50) { setError('Ange 2–50 deltagare för träningen.'); return; }
+    const password = formData.privateMatch ? formData.password || '' : '';
+    if (formData.privateMatch && password.length < 4) { setError('Lösenordet till en privat match måste ha minst 4 tecken.'); return; }
+    if (new Date(`${formData.date}T${formData.time}`).getTime() < Date.now()) { setError('Tiden har redan passerat. Välj en senare tid.'); return; }
 
     setSubmitting(true);
-    
     try {
-      const maxPlayersToUse = formData.playStyle === 'träning' ? trainingParticipants ?? parseInt(formData.maxPlayers, 10) : parseInt(formData.maxPlayers, 10);
-
-      const payload: any = {
-        title: formData.title,
-        area: formData.area,
-        city: formData.city || '',
-        date: formData.date,
-        time: formData.time,
-        maxPlayers: maxPlayersToUse,
-        surface: formData.surface,
-        hasBall: formData.hasBall,
-        requiresFootballShoes: formData.requiresFootballShoes,
-        playStyle: formData.playStyle || undefined,
-        description: formData.description || undefined,
-        ageGroup: formData.ageGroup || undefined,
-        // Store private flags/password with the match data (dev-only)
-        isPrivate: !!formData.privateMatch,
-        password: formData.password || undefined,
-      };
-
-      // Omit refereeStatus for training matches to avoid sending unknown column
-      if (formData.playStyle !== 'träning') {
-        payload.refereeStatus = formData.refereeStatus || undefined;
-      }
-
-      const inserted = await addMatch(payload, user?.id, user?.username);
-      if (!inserted || !inserted.id) {
-        console.error('CreateMatch: addMatch returned no id:', inserted);
-        alert('Match skapades men servern returnerade inget id. Försök uppdatera sidan eller kontakta support.');
-        return;
-      }
-      // Attempt to auto-join the creator so they appear immediately in `match_players`.
-      // We prefer the server-side RPC `joinMatch`, but avoid requiring password
-      // input for the creator. If `addMatch` already recorded the creator
-      // (`creatorInserted`), there's no need to call `joinMatch` and we avoid
-      // duplicate joins.
-      try {
-        if (joinMatch && inserted?.id) {
-          const alreadyInserted = (inserted as any).creatorInserted === true;
-          if (!alreadyInserted) {
-            // If match was created as private, pass the provided password
-            // programmatically so the creator is joined without prompting.
-            await joinMatch(inserted.id, formData.password || undefined);
-          }
-        }
-      } catch (e) {
-        console.warn('Auto-join after create failed (non-fatal):', e);
-      }
-
-      // Clear any saved draft now that creation succeeded
+      const id = await addMatch({
+        title: formData.title.trim(), area: formData.area.trim(), date: formData.date, time: formData.time,
+        maxPlayers, surface: formData.surface, hasBall: formData.hasBall,
+        requiresFootballShoes: formData.requiresFootballShoes, playStyle: formData.playStyle || undefined,
+        description: formData.description.trim() || undefined, ageGroup: formData.ageGroup,
+        refereeStatus: training ? undefined : formData.refereeStatus || undefined,
+        isPrivate: !!formData.privateMatch, password: password || undefined,
+      });
       clearSavedForm();
-      // Navigate to the newly created match detail so the creator sees membership immediately
-      navigate(`/match/${inserted.id}`);
-    } catch (err: any) {
-      console.error('Failed to create match:', err);
-      const msg = ((err as any)?.message) || String(err) || 'Kunde inte skapa matchen.';
-      alert(`Kunde inte skapa matchen: ${msg}`);
+      navigate(`/match/${id}`, { replace: true });
+    } catch (err) {
+      setError(errorText(err, 'Kunde inte skapa matchen. Försök igen.'));
     } finally {
       setSubmitting(false);
     }
   };
-
-  // location chip handler removed
 
   // When user navigates back/cancels, clear the saved draft
   const handleCancel = () => {
@@ -210,6 +155,7 @@ function CreateMatchPage() {
               value={formData.area}
               onChange={(e) => setFormData((prev: CreateMatchFormState) => ({ ...prev, area: e.target.value }))}
               placeholder="t.ex. Lerum, Floda, Kungälv"
+              maxLength={50}
               required
             />
           </div>
@@ -226,6 +172,7 @@ function CreateMatchPage() {
               value={formData.title}
               onChange={(e) => setFormData((prev: CreateMatchFormState) => ({ ...prev, title: e.target.value }))}
               placeholder="T.ex. Vasaparken Plan 2"
+              maxLength={100}
               required
             />
           </div>
@@ -249,7 +196,12 @@ function CreateMatchPage() {
                 className="text-input"
                 value={formData.password}
                 onChange={(e) => setFormData((prev) => ({ ...prev, password: e.target.value }))}
-                placeholder="Ange lösenord för privat match"
+                placeholder="Minst 4 tecken"
+                aria-label="Lösenord för privat match"
+                autoComplete="off"
+                minLength={4}
+                maxLength={72}
+                required
               />
             )}
           </div>
@@ -270,7 +222,7 @@ function CreateMatchPage() {
                 className="date-input"
                 value={formData.date}
                 onChange={(e) => setFormData((prev: CreateMatchFormState) => ({ ...prev, date: e.target.value }))}
-                min={new Date().toISOString().split('T')[0]}
+                min={localDate(new Date())}
                 required
               />
             </div>
@@ -323,7 +275,7 @@ function CreateMatchPage() {
               className="select-input"
               value={formData.ageGroup}
               onChange={(e) => {
-                setFormData((prev: CreateMatchFormState) => ({ ...prev, ageGroup: e.target.value as any }));
+                setFormData((prev: CreateMatchFormState) => ({ ...prev, ageGroup: e.target.value as CreateMatchFormState['ageGroup'] }));
                 setAgeGroupTouched(true);
               }}
               onBlur={() => setAgeGroupTouched(true)}
@@ -351,7 +303,7 @@ function CreateMatchPage() {
                   name="refereeStatus"
                   className="select-input"
                   value={formData.refereeStatus}
-                  onChange={(e) => setFormData((prev: CreateMatchFormState) => ({ ...prev, refereeStatus: e.target.value as any }))}
+                  onChange={(e) => setFormData((prev: CreateMatchFormState) => ({ ...prev, refereeStatus: e.target.value as CreateMatchFormState['refereeStatus'] }))}
                 >
                   <option value="">Ingen vald</option>
                   <option value="none">Ingen domare (spontanspel)</option>
@@ -359,17 +311,16 @@ function CreateMatchPage() {
                   <option value="contacted">Domare är kontaktad</option>
                   <option value="confirmed">Domare är klar</option>
                 </select>
-                <p className="field-helper">Välj referee-status (valfritt)</p>
+                <p className="field-helper">Valfritt</p>
               </>
             )}
           </div>
 
           {/* Player selection: behavior depends on selected `playStyle` */}
           <div className="form-field">
-            <label htmlFor="playerSelector" className="field-label">Spelare</label>
+            <label htmlFor="maxPlayers" className="field-label">Spelare</label>
             {formData.playStyle === 'träning' ? (
               <div>
-                <label htmlFor="maxPlayers" className="field-label">Antal spelare (träning)</label>
                 <input
                   id="maxPlayers"
                   name="maxPlayers"
@@ -451,7 +402,7 @@ function CreateMatchPage() {
               <span className="checkbox-label">Fotbollsskor krävs</span>
             </label>
             {(formData.surface === 'Konstgräs' || formData.surface === 'Naturgräs') && !formData.requiresFootballShoes && (
-              <p className="checkbox-suggestion">💡 Rekommenderas för konstgräs</p>
+              <p className="checkbox-suggestion">Rekommenderas på gräs och konstgräs</p>
             )}
           </div>
         </section>
@@ -471,13 +422,15 @@ function CreateMatchPage() {
               onChange={(e) => setFormData((prev: CreateMatchFormState) => ({ ...prev, description: e.target.value }))}
               placeholder="T.ex. Avslappnad match, alla nivåer välkomna!"
               rows={3}
+              maxLength={1000}
             />
           </div>
         </section>
 
+        {error && <p className="sport-error" role="alert">{error}</p>}
         <div className="form-actions">
           <button type="button" className="cancel-button" onClick={handleCancel}>Avbryt</button>
-          <button type="submit" className="submit-button" disabled={!formData.ageGroup || submitting}>{submitting ? 'Skapar match…' : 'Publicera match'}</button>
+          <button type="submit" className="submit-button" disabled={submitting}>{submitting ? 'Skapar match…' : 'Publicera match'}</button>
         </div>
       </form>
     </div>

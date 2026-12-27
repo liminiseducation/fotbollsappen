@@ -6,7 +6,7 @@ export function normalizeArea(input?: string): string {
     // Remove diacritic marks using Unicode property escape
     const stripped = nfd.replace(/\p{Diacritic}/gu, '');
     return stripped.trim().toLowerCase().replace(/\s+/g, ' ');
-  } catch (e) {
+  } catch {
     return (input || '').trim().toLowerCase().replace(/\s+/g, ' ');
   }
 }

@@ -1,7 +1,7 @@
 import type { Match, User } from '../types';
 export function isParticipant(match: Match, user: User | null) {
   if (!user) return false;
-  return (match.matchPlayers || match.players).some(p => p.id === user.id || p.name === user.username);
+  return match.players.some(p => p.id === user.id);
 }
 export function localDate(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
@@ -24,4 +24,8 @@ export function matchFormat(match: Match) {
 export function matchDateLabel(match: Match) {
   const date = new Date(`${match.date}T12:00:00`);
   return Number.isNaN(date.getTime()) ? match.date : date.toLocaleDateString('sv-SE',{day:'numeric',month:'short'});
+}
+/** Same limit as join_match_secure: a match can be joined until two hours after kick-off. */
+export function isFinished(match: Match, now = Date.now()) {
+  return new Date(`${match.date}T${match.time}`).getTime() < now - 2 * 60 * 60 * 1000;
 }

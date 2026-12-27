@@ -1,86 +1,27 @@
-import { useState, type FormEvent, useEffect } from 'react';
-import type { User } from '../types';
+import { useState, type FormEvent } from 'react';
 import './UserSetupPage.css';
-import { useMatches } from '../contexts/MatchContext';
-import { supabase } from '../lib/supabase';
-
+import { useAuth } from '../contexts/AuthContext';
+import { errorText } from '../utils/errors';
 
 export default function UserSetupPage() {
+  const { updateHomeCity } = useAuth();
   const [homeCity, setHomeCity] = useState('');
-  const { currentUser, setCurrentUser, /* setSelectedArea, */ authInitialized } = useMatches();
-  // Wait for auth initialization. App-level gate will handle redirecting to /auth
-  useEffect(() => {
-    if (!authInitialized) return;
-    // Pre-fill home city from existing user profile when available
-    if (currentUser?.homeCity) setHomeCity(currentUser.homeCity);
-  }, [authInitialized, currentUser]);
-
-  const handleCitySubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!homeCity.trim()) return;
-
-    // Do nothing if the authenticated user isn't ready yet
-    if (!currentUser) {
-      try { console.warn('[setup] submit ignored: currentUser not ready'); } catch (e) {}
-      return;
-    }
-
-    const updatedUser: User = {
-      ...currentUser,
-      homeCity: homeCity.trim(),
-    };
-
-    if (!currentUser) return;
-
-    try {
-      // Try updating both common user/profile tables so this works for both
-      // the simple `users` table and Supabase `profiles` table.
-      await supabase.from('profiles').update({ home_city: updatedUser.homeCity }).eq('id', currentUser.id);
-      await supabase.from('users').update({ home_city: updatedUser.homeCity }).eq('id', currentUser.id);
-    } catch (e) {
-      console.warn('Could not persist homeCity to backend:', e);
-    }
-
-    // Persist user via context setter (updates in-memory state and localStorage)
-    setCurrentUser(updatedUser);
-  };
-
-  return (
-    <div className="user-setup-page">
-      <div className="user-setup-container">
-        <div className="user-setup-content">
-          <div className="user-setup-icon">⚽</div>
-
-          <>
-            <h1 className="user-setup-headline">Vilken stad eller ort bor du i?</h1>
-            <p className="user-setup-description">
-              Vi visar matcher nära dig först
-            </p>
-
-            <form onSubmit={handleCitySubmit} className="user-setup-form">
-              <input
-                type="text"
-                value={homeCity}
-                onChange={(e) => setHomeCity(e.target.value)}
-                placeholder="t.ex. Lerum, Rydsgård, Floda"
-                className="user-setup-input"
-                autoFocus
-                maxLength={50}
-                required
-              />
-
-              <button
-                type="submit"
-                className="user-setup-button"
-                disabled={!homeCity.trim() || !currentUser || !authInitialized}
-              >
-                Fortsätt
-              </button>
-            </form>
-          </>
-        </div>
-      </div>
-      
-    </div>
-  );
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !homeCity.trim()) return;
+    setError(''); setBusy(true);
+    try { await updateHomeCity(homeCity.trim()); }
+    catch (err) { setError(errorText(err, 'Kunde inte spara din stad. Försök igen.')); setBusy(false); }
+  }
+  return <div className="user-setup-page"><div className="user-setup-container"><div className="user-setup-content">
+    <h1 className="user-setup-headline">Vilken stad eller ort bor du i?</h1>
+    <p className="user-setup-description">Vi visar matcher nära dig först</p>
+    <form onSubmit={submit} className="user-setup-form">
+      <input type="text" value={homeCity} onChange={e => setHomeCity(e.target.value)} placeholder="t.ex. Lerum, Rydsgård, Floda" className="user-setup-input" aria-label="Stad eller ort" autoFocus maxLength={50} required/>
+      {error && <p className="sport-error" role="alert">{error}</p>}
+      <button type="submit" className="user-setup-button" disabled={busy || !homeCity.trim()}>{busy ? 'Sparar…' : 'Fortsätt'}</button>
+    </form>
+  </div></div></div>;
 }
