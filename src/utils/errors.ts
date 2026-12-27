@@ -9,6 +9,7 @@ const messages: Record<string, string> = {
   same_password: 'Välj ett annat lösenord än det gamla.',
   over_email_send_rate_limit: 'För många mejl har skickats. Vänta en stund och försök igen.',
   over_request_rate_limit: 'För många försök. Vänta en stund och försök igen.',
+  email_address_not_authorized: 'Vi kan inte skicka mejl till adressen just nu. Försök igen senare.',
   signup_disabled: 'Det går inte att skapa konto just nu.',
   username_taken: 'Användarnamnet är upptaget.',
   invalid_password: 'Fel lösenord. Försök igen.',

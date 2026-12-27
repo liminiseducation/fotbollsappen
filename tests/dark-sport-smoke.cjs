@@ -43,6 +43,7 @@ process.env.VITE_DEMO_MODE = 'true';
       await page.getByLabel('Användarnamn').fill('Elin');
       await page.getByLabel('E-post').fill('ny@example.com');
       await page.getByLabel('Lösenord').fill('langtlosen');
+      await page.getByLabel('Jag är minst 18 år').check();
       await button('Skapa konto').click(); await alertText('upptaget');
       await page.getByLabel('Användarnamn').fill('Nykomling');
       await button('Skapa konto').click();
@@ -94,6 +95,7 @@ process.env.VITE_DEMO_MODE = 'true';
       await nav('Skapa match'); await shot('10-skapa');
       await page.locator('#area').fill('Göteborg'); await page.locator('#title').fill('Heden plan 2');
       await page.getByLabel('Privat match').check(); await page.getByLabel('Lösenord för privat match').fill('hemligt');
+      await button('Hitta platsen på kartan').click(); await page.getByRole('button', { name: /^Heden plan 2, Göteborg/ }).click(); await page.getByText('Vald plats:').waitFor(); await shot('10b-plats');
       await page.locator('#date').fill('2026-12-29'); await page.locator('#time').fill('10:00');
       await page.locator('#ageGroup').selectOption('all'); await button('Publicera match').click();
       await alertText('Tiden har redan passerat');
@@ -102,6 +104,7 @@ process.env.VITE_DEMO_MODE = 'true';
       await heading('Heden plan 2').waitFor(); await button('Lämna match').waitFor();
       await page.getByText('Göteborg').first().waitFor();
     });
+    await check('integritetspolicy', async () => { await page.goto(baseURL + '/#/privacy'); await heading('Integritetspolicy').waitFor(); await shot('14-integritet'); await button('Tillbaka').click(); });
     await check('mina matcher visar alla städer', async () => { await nav('Matcher'); await heading('Heden plan 2').waitFor(); await heading('Privat kvällslir').waitFor(); await shot('11-mina-matcher'); await button('Historik').click(); await heading('Ingen historik här ännu').waitFor(); });
     await check('radera egen match', async () => {
       await button('Kommande').click(); await heading('Heden plan 2').click();
@@ -126,6 +129,11 @@ process.env.VITE_DEMO_MODE = 'true';
       await heading('Kvällslir på Zinken').waitFor();
     });
     await check('administration är stängd för spelare', async () => { await page.goto(baseURL + '/#/admin'); await page.getByText('Endast administratörer').waitFor(); });
+    await check('radera eget konto', async () => {
+      await nav('Profil'); page.once('dialog', dialog => dialog.accept()); await button('Radera konto').click(); await link('Skapa konto').waitFor();
+      await link('Logga in').click(); await heading('Logga in').waitFor(); await page.getByLabel('E-post').fill('test@example.com'); await page.getByLabel('Lösenord').fill('langtlosen'); await button('Logga in').click();
+      await heading('Kvällslir på Zinken').click(); await button('Gå med i match').waitFor();
+    });
     await check('inget sticker ut eller göms i 320, 390 och 430 px', async () => {
       const measure = async label => {
         const problems = await page.evaluate(() => {
@@ -142,7 +150,7 @@ process.env.VITE_DEMO_MODE = 'true';
       const sizes = async paths => { for (const width of [320, 390, 430]) { await page.setViewportSize({ width, height: 844 }); for (const path of paths) { await page.goto(baseURL + '/#' + path); await page.locator('h1,h2').first().waitFor(); await page.waitForTimeout(200); await measure(width + ' ' + path); } } };
       await sizes(['/', '/map', '/matches', '/profile', '/create', '/match/zinken']);
       await page.setViewportSize({ width: 390, height: 844 }); await nav('Profil'); await button('Logga ut').click(); await link('Logga in').waitFor();
-      await sizes(['/auth', '/auth/login', '/auth/register', '/auth/forgot']);
+      await sizes(['/auth', '/auth/login', '/auth/register', '/auth/forgot', '/privacy']);
     });
     assert.deepEqual(errors, []);
     assert.deepEqual(outside.filter(url => !url.startsWith('https://www.openstreetmap.org/')), [], 'Testdata får inte nå nätet');

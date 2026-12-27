@@ -23,6 +23,7 @@ interface AuthContextType {
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   updateHomeCity: (city: string) => Promise<void>;
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -72,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (nameError) throw nameError;
     if (!available) throw new Error('username_taken');
     const { data, error } = await supabase.auth.signUp({
-      email, password, options: { data: { username }, emailRedirectTo: window.location.origin },
+      email, password, options: { data: { username, adult_confirmed: true }, emailRedirectTo: window.location.origin },
     });
     if (error) throw error;
     return !data.session;
@@ -103,10 +104,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(data as UserProfile);
   }
 
+  async function deleteAccount() {
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) throw error;
+    await signOut();
+  }
+
   const activeProfile = profile && profile.id === userId ? profile : null;
   const loading = !sessionReady || (!!userId && !activeProfile && !profileError);
 
-  return <AuthContext.Provider value={{ session, profile: activeProfile, loading, profileError, recovering, reloadProfile, signIn, signUp, signOut, requestPasswordReset, updatePassword, updateHomeCity }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, profile: activeProfile, loading, profileError, recovering, reloadProfile, signIn, signUp, signOut, requestPasswordReset, updatePassword, updateHomeCity, deleteAccount }}>{children}</AuthContext.Provider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

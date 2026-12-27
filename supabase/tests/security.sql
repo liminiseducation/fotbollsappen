@@ -11,20 +11,22 @@ create function pg_temp.is(a anyelement, b anyelement, label text) returns text 
   if a is not distinct from b then return 'ok   '||label; end if;
   raise exception 'FEL: % (fick %, väntade %)', label, a, b; end $$;
 insert into auth.users(id,email,raw_user_meta_data) values
- ('00000000-0000-0000-0000-00000000000a','a@x','{"username":"Anna","role":"admin"}'),
- ('00000000-0000-0000-0000-00000000000b','b@x','{"username":"Bo"}'),
- ('00000000-0000-0000-0000-00000000000c','c@x','{"username":"Cia"}'),
- ('00000000-0000-0000-0000-00000000000d','d@x','{"username":"Admin"}'),
+ ('00000000-0000-0000-0000-00000000000a','a@x','{"adult_confirmed":true,"username":"Anna","role":"admin"}'),
+ ('00000000-0000-0000-0000-00000000000b','b@x','{"adult_confirmed":true,"username":"Bo"}'),
+ ('00000000-0000-0000-0000-00000000000c','c@x','{"adult_confirmed":true,"username":"Cia"}'),
+ ('00000000-0000-0000-0000-00000000000d','d@x','{"adult_confirmed":true,"username":"Admin"}'),
  ('00000000-0000-0000-0000-00000000000e','cron@x','{}');
 update public.profiles set role='admin' where username='Admin';
 select pg_temp.is((select role from public.profiles where username='Anna'),'user','roll i metadata ignoreras');
 select pg_temp.is((select count(*) from public.profiles),4::bigint,'cron-konto får ingen profil');
-select pg_temp.fails($$insert into auth.users(email,raw_user_meta_data) values('z@x','{"username":"anna"}')$$,'duplicate','samma användarnamn nekas oavsett versaler');
+select pg_temp.fails($$insert into auth.users(email,raw_user_meta_data) values('z@x','{"adult_confirmed":true,"username":"anna"}')$$,'duplicate','samma användarnamn nekas oavsett versaler');
+select pg_temp.fails($$insert into auth.users(email,raw_user_meta_data) values('y@x','{"username":"Ung"}')$$,'adult_confirmation_required','konto kräver intygad ålder');
 
 set role anon; select pg_temp.as_user('');
 select pg_temp.fails('select * from public.matches','permission denied','utloggad läser inte matcher');
 select pg_temp.fails('select * from public.match_players','permission denied','utloggad läser inte deltagare');
 select pg_temp.fails('select * from public.profiles','permission denied','utloggad läser inte profiler');
+select pg_temp.fails('select public.delete_my_account()','permission denied','utloggad raderar inget konto');
 select pg_temp.fails('select * from public.users','permission denied','utloggad läser inte gamla lösenord');
 select pg_temp.fails($$select public.create_match('{}')$$,'permission denied','utloggad skapar inte match');
 select pg_temp.is(public.username_available('ANNA'),false,'upptaget namn');
@@ -44,6 +46,9 @@ select pg_temp.is((select created_by::text from public.matches where title='Öpp
 select pg_temp.is((select count(*) from public.match_players),2::bigint,'arrangören är anmäld');
 select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":4,"surface":"Grus","is_private":true}')$$,'password_required','privat match kräver lösenord');
 select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":500,"surface":"Grus"}')$$,'invalid_match','orimligt antal nekas');
+
+select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":10,"surface":"Grus","age_group":"10_12"}')$$,'invalid_match','barngrupper är stängda');
+select pg_temp.fails($$select public.create_match('{"title":"P","area":"L","city_key":"l","date":"2099-01-01","time":"18:00","max_players":10,"surface":"Grus","latitude":59}')$$,'invalid_match','halv kartposition nekas');
 
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
 select pg_temp.fails(format('select public.join_match_secure(%L)',(select id from ids where k='priv')),'invalid_password','privat utan lösenord');
@@ -68,3 +73,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000d');
 select pg_temp.is((select count(*) from public.profiles),4::bigint,'admin ser alla profiler');
 select public.admin_delete_user('00000000-0000-0000-0000-00000000000a');
 select pg_temp.is((select count(*) from public.matches),0::bigint,'raderat konto tar med sig sina matcher');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); select public.delete_my_account();
+reset role;
+select pg_temp.is((select count(*) from auth.users where email='b@x'),0::bigint,'eget konto raderas');
+select pg_temp.is((select count(*) from auth.users),3::bigint,'andra konton är kvar');

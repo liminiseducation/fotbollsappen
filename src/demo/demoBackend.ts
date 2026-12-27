@@ -113,6 +113,13 @@ export async function demoFetch(input: RequestInfo | URL, init: RequestInit = {}
     }
     return reply(state.players.filter(player => player.player_id === me.id));
   }
+  if (path === 'rpc/delete_my_account') {
+    state.users = state.users.filter(user => user !== me);
+    state.matches = state.matches.filter(match => match.created_by !== me.id);
+    state.players = state.players.filter(player => player.player_id !== me.id);
+    state.current = null; save();
+    return reply(null, 204);
+  }
   if (path === 'rpc/create_match') {
     const id = crypto.randomUUID();
     state.matches.push({ ...body.p_match, id, city: body.p_match.area, city_key: normalizeArea(body.p_match.area), created_by: me.id, creator_name: me.username });

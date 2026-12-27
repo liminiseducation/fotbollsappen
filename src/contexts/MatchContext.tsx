@@ -116,6 +116,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
         requires_football_shoes: match.requiresFootballShoes, play_style: match.playStyle,
         age_group: match.ageGroup, referee_status: match.refereeStatus,
         area: match.area.trim(), city_key: normalizeArea(match.area), is_private: match.isPrivate,
+        latitude: match.latitude ?? null, longitude: match.longitude ?? null,
       },
       p_password: match.password || null,
     });

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMatches } from '../contexts/MatchContext';
 import type { User } from '../types';
 import { errorText } from '../utils/errors';
+import { findPlaces, type Place } from '../utils/places';
 import { localDate } from '../utils/matchView';
 import './CreateMatchPage.css';
 
@@ -21,7 +22,7 @@ type CreateMatchFormState = {
   description: string;
   privateMatch?: boolean;
   password?: string;
-  ageGroup: '' | '6_9' | '10_12' | '13_15' | '16_18' | '18_plus' | 'all';
+  ageGroup: '' | '18_plus' | 'all';
   refereeStatus: '' | 'none' | 'needed' | 'contacted' | 'confirmed';
 };
 
@@ -70,6 +71,24 @@ function CreateMatchPage() {
   const [ageGroupTouched, setAgeGroupTouched] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [places, setPlaces] = useState<Place[] | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
+  const [placeError, setPlaceError] = useState('');
+  const [searching, setSearching] = useState(false);
+
+  // A position belongs to the text it was found for.
+  function changePlace(field: 'area' | 'title', value: string) {
+    setFormData(prev => ({ ...prev, [field]: value }));
+    setPlace(null); setPlaces(null); setPlaceError('');
+  }
+  async function searchPlace() {
+    if (searching) return;
+    if (!formData.title.trim() || !formData.area.trim()) { setPlaceError('Fyll i ort och platsnamn först.'); return; }
+    setSearching(true); setPlaceError(''); setPlace(null);
+    try { setPlaces(await findPlaces(formData.title.trim(), formData.area.trim())); }
+    catch { setPlaceError('Kunde inte söka just nu. Du kan publicera matchen ändå.'); }
+    finally { setSearching(false); }
+  }
 
   // Persist form to sessionStorage on change so it survives remounts/refreshes
   useEffect(() => {
@@ -110,6 +129,7 @@ function CreateMatchPage() {
         description: formData.description.trim() || undefined, ageGroup: formData.ageGroup,
         refereeStatus: training ? undefined : formData.refereeStatus || undefined,
         isPrivate: !!formData.privateMatch, password: password || undefined,
+        latitude: place?.latitude, longitude: place?.longitude,
       });
       clearSavedForm();
       navigate(`/match/${id}`, { replace: true });
@@ -153,7 +173,7 @@ function CreateMatchPage() {
               name="area"
               className="text-input"
               value={formData.area}
-              onChange={(e) => setFormData((prev: CreateMatchFormState) => ({ ...prev, area: e.target.value }))}
+              onChange={(e) => changePlace('area', e.target.value)}
               placeholder="t.ex. Lerum, Floda, Kungälv"
               maxLength={50}
               required
@@ -170,11 +190,21 @@ function CreateMatchPage() {
               name="title"
               className="text-input"
               value={formData.title}
-              onChange={(e) => setFormData((prev: CreateMatchFormState) => ({ ...prev, title: e.target.value }))}
+              onChange={(e) => changePlace('title', e.target.value)}
               placeholder="T.ex. Vasaparken Plan 2"
               maxLength={100}
               required
             />
+          </div>
+
+          <div className="form-field">
+            <button type="button" className="sport-button sport-secondary sport-find" disabled={searching} onClick={searchPlace}>{searching ? 'Söker…' : 'Hitta platsen på kartan'}</button>
+            {placeError && <p className="sport-error" role="alert">{placeError}</p>}
+            {place ? <p className="field-helper" role="status">Vald plats: {place.name}</p>
+              : places?.length ? <div className="sport-places">{places.map(item => <button type="button" key={item.id} onClick={() => setPlace(item)}>{item.name}</button>)}</div>
+              : places ? <p className="field-helper" role="status">Ingen träff. Prova ett annat namn, eller publicera utan karta.</p>
+              : <p className="field-helper">Valfritt. Visar matchen på kartan.</p>}
+            {!!places?.length && <p className="field-helper">Platsdata © <a className="sport-text-link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></p>}
           </div>
 
           <div className="form-field">
@@ -282,10 +312,6 @@ function CreateMatchPage() {
               required
             >
               <option value="">Välj åldersgrupp</option>
-              <option value="6_9">6–9 år</option>
-              <option value="10_12">10–12 år</option>
-              <option value="13_15">13–15 år</option>
-              <option value="16_18">16–18 år</option>
               <option value="18_plus">18+</option>
               <option value="all">Alla åldrar</option>
             </select>

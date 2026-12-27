@@ -17,6 +17,7 @@ import MatchDetailsPage from './pages/MatchDetailsPage';
 import MapPage from './pages/MapPage';
 import MyMatchesPage from './pages/MyMatchesPage';
 import ProfilePage from './pages/ProfilePage';
+import PrivacyPage from './pages/PrivacyPage';
 import { DEMO_MODE } from './lib/supabase';
 import './App.css';
 
@@ -63,6 +64,7 @@ function Pages() {
       <Route path="/match/:id" element={<MatchDetailsPage />} />
       <Route path="/admin" element={<AdminGate><AdminPage /></AdminGate>} />
     </Route>
+    <Route path="/privacy" element={<PrivacyPage />} />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes>;
 }

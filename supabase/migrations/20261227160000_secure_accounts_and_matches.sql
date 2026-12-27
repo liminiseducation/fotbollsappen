@@ -1,5 +1,5 @@
 -- Säkra konton och matcher inför återöppning av Fotbollsappen.
--- INTE KÖRD I PRODUKTION. Se HANDOVER.md för konsekvenser och återställning.
+-- Se HANDOVER.md för konsekvenser och återställning.
 --
 -- * Konton hanteras av Supabase Auth. public.profiles ersätter public.users.
 -- * Klienten kan aldrig läsa matchlösenord eller välja en annan spelares id.
@@ -24,6 +24,7 @@ create table public.profiles (
   username text not null check (username = btrim(username) and char_length(username) between 2 and 30),
   role text not null default 'user' check (role in ('user','admin')),
   home_city text check (home_city is null or char_length(btrim(home_city)) between 1 and 50),
+  adult_confirmed_at timestamptz not null default now(),
   created_at timestamptz not null default now()
 );
 create unique index profiles_username_lower_idx on public.profiles (lower(username));
@@ -50,6 +51,9 @@ create function private.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if btrim(coalesce(new.raw_user_meta_data->>'username','')) <> '' then
+    if new.raw_user_meta_data->>'adult_confirmed' is distinct from 'true' then
+      raise exception 'adult_confirmation_required';
+    end if;
     insert into public.profiles (id, username)
     values (new.id, btrim(new.raw_user_meta_data->>'username'));
   end if;
@@ -136,7 +140,10 @@ begin
     or coalesce(max_p,0) not between 2 and 50
     or coalesce(p_match->>'surface','') not in ('Grus','Konstgräs','Naturgräs','Asfalt')
     or coalesce(p_match->>'play_style','match') not in ('spontanspel','träning','match')
-    or coalesce(p_match->>'age_group','all') not in ('6_9','10_12','13_15','16_18','18_plus','all')
+    or coalesce(p_match->>'age_group','all') not in ('18_plus','all')
+    or coalesce((p_match->>'latitude')::numeric,0) not between -90 and 90
+    or coalesce((p_match->>'longitude')::numeric,0) not between -180 and 180
+    or (p_match->>'latitude' is null) <> (p_match->>'longitude' is null)
     or coalesce(p_match->>'referee_status','none') not in ('none','needed','contacted','confirmed')
   then raise exception 'invalid_match'; end if;
   -- Ogiltiga datum och tider ger fel i omvandlingen.
@@ -148,13 +155,13 @@ begin
 
   insert into public.matches (id, title, description, date, time, max_players, surface, has_ball,
     requires_football_shoes, play_style, age_group, referee_status, area, city, city_key,
-    is_private, created_by, creator_name, created_at)
+    latitude, longitude, is_private, created_by, creator_name, created_at)
   values (gen_random_uuid(), btrim(p_match->>'title'), nullif(btrim(p_match->>'description'),''),
     to_char((p_match->>'date')::date,'YYYY-MM-DD'), to_char((p_match->>'time')::time,'HH24:MI'), max_p, p_match->>'surface',
     coalesce((p_match->>'has_ball')::boolean,false), coalesce((p_match->>'requires_football_shoes')::boolean,false),
     p_match->>'play_style', p_match->>'age_group', p_match->>'referee_status',
     btrim(p_match->>'area'), btrim(p_match->>'area'), btrim(p_match->>'city_key'),
-    wants_private, me.id, me.username, now())
+    (p_match->>'latitude')::numeric, (p_match->>'longitude')::numeric, wants_private, me.id, me.username, now())
   returning id into new_id;
   if wants_private then
     insert into private.match_passwords values (new_id, extensions.crypt(p_password, extensions.gen_salt('bf')));
@@ -195,7 +202,15 @@ begin
   delete from auth.users where id = p_user_id;
 end $$;
 
-revoke all on function public.create_match(jsonb,text), public.join_match_secure(uuid,text), public.admin_delete_user(uuid) from public, anon;
-grant execute on function public.create_match(jsonb,text), public.join_match_secure(uuid,text), public.admin_delete_user(uuid) to authenticated;
+-- Raderar kontot, profilen, anmälningarna och de matcher som användaren ordnar.
+create function public.delete_my_account() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+
+revoke all on function public.create_match(jsonb,text), public.join_match_secure(uuid,text), public.admin_delete_user(uuid), public.delete_my_account() from public, anon;
+grant execute on function public.create_match(jsonb,text), public.join_match_secure(uuid,text), public.admin_delete_user(uuid), public.delete_my_account() to authenticated;
 
 -- public.users (gamla lösenordsdata) lämnas låst och tom. Ta bort den senare.

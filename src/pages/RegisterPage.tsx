@@ -10,6 +10,7 @@ export default function RegisterPage() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [adult, setAdult] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sentTo, setSentTo] = useState('');
@@ -27,5 +28,7 @@ export default function RegisterPage() {
     <Field id="username" label="Användarnamn" autoComplete="nickname" required maxLength={30} value={username} onValue={setUsername} help="Visas för andra spelare."/>
     <Field id="email" label="E-post" type="email" autoComplete="email" inputMode="email" required value={email} onValue={setEmail} help="Visas inte för andra spelare."/>
     <Field id="password" label="Lösenord" type="password" autoComplete="new-password" required minLength={8} value={password} onValue={setPassword} help="Minst 8 tecken."/>
+    <label className="sport-check"><input type="checkbox" required checked={adult} onChange={e => setAdult(e.target.checked)}/><span>Jag är minst 18 år</span></label>
+    <p className="sport-muted sport-small">Så hanterar vi dina uppgifter: <Link to="/privacy" className="login-link">integritetspolicy</Link></p>
   </AuthForm>;
 }
