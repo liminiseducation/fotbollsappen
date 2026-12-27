@@ -10,15 +10,16 @@ export default function PrivacyPage() {
     <h2>Vem ansvarar?</h2>
     <p>Liminis Education Center ansvarar för personuppgifterna i Fotbollsappen. Kontakta oss på <a className="login-link" href="mailto:info@liminis.se">info@liminis.se</a>.</p>
     <h2>Vad sparar vi?</h2>
+    <p>Vi frågar inte efter e-post eller telefonnummer.</p>
     <ul>
-      <li>E-postadress och krypterat lösenord, för att du ska kunna logga in.</li>
-      <li>Användarnamn, hemstad och att du har intygat att du är minst 18 år.</li>
+      <li>Användarnamn och krypterat lösenord, för att du ska kunna logga in.</li>
+      <li>Hemstad och att du har intygat att du är minst 18 år.</li>
       <li>Matcher du skapar och matcher du är anmäld till.</li>
       <li>Tekniska loggar, till exempel IP-adress, för drift och säkerhet.</li>
     </ul>
     <p>Vi behöver uppgifterna för att kunna erbjuda tjänsten du skapar konto för. Loggarna behövs för att skydda tjänsten. Vi visar ingen reklam och säljer inga uppgifter.</p>
     <h2>Vem ser uppgifterna?</h2>
-    <p>Andra inloggade spelare ser ditt användarnamn, dina matcher och vilka matcher du är anmäld till. De ser inte din e-postadress.</p>
+    <p>Andra inloggade spelare ser ditt användarnamn, dina matcher och vilka matcher du är anmäld till.</p>
     <p>Supabase sparar uppgifterna i en databas i Frankfurt och Vercel levererar appen. Båda är amerikanska företag, så uppgifter kan hanteras utanför EU. När du söker en plats eller öppnar kartan får OpenStreetMap din IP-adress och platsen du söker.</p>
     <h2>Hur länge?</h2>
     <p>Uppgifterna finns kvar tills du raderar dem. Du raderar kontot under Profil. Då försvinner även dina anmälningar och matcher du ordnar. Säkerhetskopior och loggar rensas efter en begränsad tid.</p>

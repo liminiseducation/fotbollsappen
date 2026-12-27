@@ -8,8 +8,6 @@ import UserSetupPage from './pages/UserSetupPage';
 import AuthPage from './pages/AuthPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import NewPasswordPage from './pages/NewPasswordPage';
 import AdminPage from './pages/AdminPage';
 import MatchListPage from './pages/MatchListPage';
 import CreateMatchPage from './pages/CreateMatchPage';
@@ -46,14 +44,11 @@ function SignedOut() {
 }
 
 function Pages() {
-  const { recovering } = useAuth();
-  if (recovering) return <NewPasswordPage />;
   return <Routes>
     <Route element={<SignedOut />}>
       <Route path="/auth" element={<AuthPage />} />
       <Route path="/auth/login" element={<LoginPage />} />
       <Route path="/auth/register" element={<RegisterPage />} />
-      <Route path="/auth/forgot" element={<ForgotPasswordPage />} />
     </Route>
     <Route element={<SignedIn />}>
       <Route path="/" element={<MatchListPage />} />
@@ -71,7 +66,7 @@ function Pages() {
 
 export default function App() {
   return <Router><AuthProvider><MatchProvider>
-    {DEMO_MODE && <p className="sport-demo">Testversion med påhittade matcher. Hitta på en e-post och ett lösenord för att logga in.</p>}
+    {DEMO_MODE && <p className="sport-demo">Testversion med påhittade matcher. Hitta på ett användarnamn och ett lösenord för att logga in.</p>}
     <Pages />
   </MatchProvider></AuthProvider></Router>;
 }

@@ -1,5 +1,6 @@
 /* Testdata för förhandsvisning och automatiska tester. Ingår inte i produktionsbygget.
    Svarar på samma anrop som Supabase, men sparar bara i den egna webbläsaren. */
+import { loginId } from '../utils/loginId';
 import { normalizeArea } from '../utils/normalizeArea';
 import { localDate } from '../utils/matchView';
 
@@ -65,14 +66,13 @@ export async function demoFetch(input: RequestInfo | URL, init: RequestInit = {}
   const method = (init.method || 'GET').toUpperCase();
   const body = init.body ? JSON.parse(String(init.body)) : {};
   const eq = (name: string) => url.searchParams.get(name)?.replace(/^eq\./, '');
-  const path = url.pathname.replace(/^\/(auth|rest)\/v1\//, '');
+  const path = url.pathname.replace(/^\/(auth|rest|functions)\/v1\//, '');
   const me = state.users.find(user => user.id === state.current);
 
-  if (path === 'signup') {
-    if (state.users.some(user => user.email === body.email)) return fail('user_already_exists', 422);
-    const user = addAccount(state, body.email, body.data.username, null);
-    state.current = user.id; save();
-    return reply(session(user));
+  if (path === 'register') {
+    if (['elin', ...state.users.map(user => user.username.toLowerCase())].includes(String(body.username).toLowerCase())) return fail('username_taken', 409);
+    addAccount(state, await loginId(body.username), body.username, null); save();
+    return reply({ code: 'ok' }, 201);
   }
   if (path === 'token') {
     if (body.password === 'fel') return fail('invalid_credentials');
@@ -81,8 +81,6 @@ export async function demoFetch(input: RequestInfo | URL, init: RequestInit = {}
     return reply(session(user));
   }
   if (path === 'logout') { state.current = null; save(); return reply(null, 204); }
-  if (path === 'recover') return reply({});
-  if (path === 'rpc/username_available') return reply(!['elin', ...state.users.map(user => user.username.toLowerCase())].includes(String(body.p_username).toLowerCase()));
   if (!me) return fail('not_authenticated', 401);
   if (path === 'user') return reply(session(me).user);
 

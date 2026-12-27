@@ -38,10 +38,9 @@ process.env.VITE_DEMO_MODE = 'true';
       await link('Skapa konto').waitFor(); await shot('01-valkommen');
       assert.equal(await page.evaluate(() => localStorage.getItem('grus-gras-user')), null);
     });
-    await check('registrering: upptaget namn, upptagen e-post, val av stad', async () => {
+    await check('registrering: upptaget namn och val av stad', async () => {
       await link('Skapa konto').click(); await heading('Skapa konto').waitFor(); await shot('02-skapa-konto');
       await page.getByLabel('Användarnamn').fill('Elin');
-      await page.getByLabel('E-post').fill('ny@example.com');
       await page.getByLabel('Lösenord').fill('langtlosen');
       await page.getByLabel('Jag är minst 18 år').check();
       await button('Skapa konto').click(); await alertText('upptaget');
@@ -51,13 +50,11 @@ process.env.VITE_DEMO_MODE = 'true';
       await page.getByLabel('Stad eller ort').fill('Kiruna'); await button('Fortsätt').click();
       await heading('Planen väntar.').waitFor(); await shot('04-tom-lista');
     });
-    await check('utloggning, glömt lösenord och fel lösenord', async () => {
+    await check('utloggning och fel lösenord', async () => {
       await nav('Profil'); await button('Logga ut').click();
-      await link('Logga in').click(); await link('Glömt lösenordet?').click(); await heading('Glömt lösenordet?').waitFor();
-      await page.getByLabel('E-post').fill('ny@example.com'); await button('Skicka länk').click();
-      await heading('Kolla mejlen').waitFor(); await link('Till inloggningen').click(); await heading('Logga in').waitFor();
-      await page.getByLabel('E-post').fill('test@example.com'); await page.getByLabel('Lösenord').fill('fel');
-      await button('Logga in').click(); await alertText('Fel e-post eller lösenord'); await shot('05-fel-losenord');
+      await link('Logga in').click(); await heading('Logga in').waitFor();
+      await page.getByLabel('Användarnamn').fill('Testspelare'); await page.getByLabel('Lösenord').fill('fel');
+      await button('Logga in').click(); await alertText('Fel användarnamn eller lösenord'); await shot('05-fel-losenord');
       await page.getByLabel('Lösenord').fill('langtlosen'); await button('Logga in').click();
       await heading('Kvällslir på Zinken').waitFor(); await shot('06-hem');
     });
@@ -131,7 +128,7 @@ process.env.VITE_DEMO_MODE = 'true';
     await check('administration är stängd för spelare', async () => { await page.goto(baseURL + '/#/admin'); await page.getByText('Endast administratörer').waitFor(); });
     await check('radera eget konto', async () => {
       await nav('Profil'); page.once('dialog', dialog => dialog.accept()); await button('Radera konto').click(); await link('Skapa konto').waitFor();
-      await link('Logga in').click(); await heading('Logga in').waitFor(); await page.getByLabel('E-post').fill('test@example.com'); await page.getByLabel('Lösenord').fill('langtlosen'); await button('Logga in').click();
+      await link('Logga in').click(); await heading('Logga in').waitFor(); await page.getByLabel('Användarnamn').fill('Testspelare'); await page.getByLabel('Lösenord').fill('langtlosen'); await button('Logga in').click();
       await heading('Kvällslir på Zinken').click(); await button('Gå med i match').waitFor();
     });
     await check('inget sticker ut eller göms i 320, 390 och 430 px', async () => {
@@ -150,7 +147,7 @@ process.env.VITE_DEMO_MODE = 'true';
       const sizes = async paths => { for (const width of [320, 390, 430]) { await page.setViewportSize({ width, height: 844 }); for (const path of paths) { await page.goto(baseURL + '/#' + path); await page.locator('h1,h2').first().waitFor(); await page.waitForTimeout(200); await measure(width + ' ' + path); } } };
       await sizes(['/', '/map', '/matches', '/profile', '/create', '/match/zinken']);
       await page.setViewportSize({ width: 390, height: 844 }); await nav('Profil'); await button('Logga ut').click(); await link('Logga in').waitFor();
-      await sizes(['/auth', '/auth/login', '/auth/register', '/auth/forgot', '/privacy']);
+      await sizes(['/auth', '/auth/login', '/auth/register', '/privacy']);
     });
     assert.deepEqual(errors, []);
     assert.deepEqual(outside.filter(url => !url.startsWith('https://www.openstreetmap.org/')), [], 'Testdata får inte nå nätet');

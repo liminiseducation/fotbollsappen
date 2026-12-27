@@ -12,7 +12,6 @@ if (!url || !key) {
 }
 
 export const supabase = createClient(url, key, {
-  // PKCE returns its code in the query string and leaves the hash to the router.
-  auth: { persistSession: true, autoRefreshToken: !DEMO_MODE, detectSessionInUrl: true, flowType: 'pkce' },
+  auth: { persistSession: true, autoRefreshToken: !DEMO_MODE, detectSessionInUrl: false },
   global: DEMO_MODE ? { fetch: demoFetch } : {},
 });
