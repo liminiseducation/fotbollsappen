@@ -27,6 +27,7 @@ select pg_temp.fails('select * from public.matches','permission denied','utlogga
 select pg_temp.fails('select * from public.match_players','permission denied','utloggad läser inte deltagare');
 select pg_temp.fails('select * from public.profiles','permission denied','utloggad läser inte profiler');
 select pg_temp.fails('select public.delete_my_account()','permission denied','utloggad raderar inget konto');
+select pg_temp.fails($$select public.allow_registration('x')$$,'permission denied','utloggad når inte kontospärren');
 select pg_temp.fails('select * from public.users','permission denied','utloggad läser inte gamla lösenord');
 select pg_temp.fails($$select public.create_match('{}')$$,'permission denied','utloggad skapar inte match');
 select pg_temp.is(public.username_available('ANNA'),false,'upptaget namn');
@@ -77,3 +78,7 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000b'); select public.de
 reset role;
 select pg_temp.is((select count(*) from auth.users where email='b@x'),0::bigint,'eget konto raderas');
 select pg_temp.is((select count(*) from auth.users),3::bigint,'andra konton är kvar');
+set role service_role;
+select pg_temp.is((select count(*) from generate_series(1,12) where public.allow_registration('samma')),10::bigint,'högst 10 konton per timme och uppkoppling');
+select pg_temp.is(public.allow_registration('annan'),true,'andra uppkopplingar påverkas inte');
+reset role;

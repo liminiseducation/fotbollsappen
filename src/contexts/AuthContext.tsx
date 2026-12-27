@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import { FunctionsHttpError, type Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { loginId } from '../utils/loginId';
 
 export interface UserProfile {
   id: string;
@@ -14,14 +15,10 @@ interface AuthContextType {
   profile: UserProfile | null;
   loading: boolean;
   profileError: boolean;
-  recovering: boolean;
   reloadProfile: () => void;
-  signIn: (email: string, password: string) => Promise<void>;
-  /** Resolves to true when the user must confirm the address by email first. */
-  signUp: (email: string, password: string, username: string) => Promise<boolean>;
+  signIn: (username: string, password: string) => Promise<void>;
+  signUp: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
-  requestPasswordReset: (email: string) => Promise<void>;
-  updatePassword: (password: string) => Promise<void>;
   updateHomeCity: (city: string) => Promise<void>;
   deleteAccount: () => Promise<void>;
 }
@@ -33,7 +30,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [sessionReady, setSessionReady] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileError, setProfileError] = useState(false);
-  const [recovering, setRecovering] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const userId = session?.user.id;
 
@@ -43,8 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       setSession(next);
       setSessionReady(true);
-      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
-      if (event === 'SIGNED_OUT') { setRecovering(false); setProfile(null); }
+      if (event === 'SIGNED_OUT') setProfile(null);
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -63,37 +58,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reloadProfile = useCallback(() => { setProfileError(false); setAttempt(n => n + 1); }, []);
 
-  async function signIn(email: string, password: string) {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+  async function signIn(username: string, password: string) {
+    const { error } = await supabase.auth.signInWithPassword({ email: await loginId(username), password });
     if (error) throw error;
   }
 
-  async function signUp(email: string, password: string, username: string) {
-    const { data: available, error: nameError } = await supabase.rpc('username_available', { p_username: username });
-    if (nameError) throw nameError;
-    if (!available) throw new Error('username_taken');
-    const { data, error } = await supabase.auth.signUp({
-      email, password, options: { data: { username, adult_confirmed: true }, emailRedirectTo: window.location.origin },
-    });
+  async function signUp(username: string, password: string) {
+    const { error } = await supabase.functions.invoke('register', { body: { username, password, adult: true } });
+    if (error instanceof FunctionsHttpError) throw await error.context.json();
     if (error) throw error;
-    return !data.session;
+    await signIn(username, password);
   }
 
   async function signOut() {
     // Local scope also works without a connection.
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
-  }
-
-  async function requestPasswordReset(email: string) {
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin });
-    if (error) throw error;
-  }
-
-  async function updatePassword(password: string) {
-    const { error } = await supabase.auth.updateUser({ password });
-    if (error) throw error;
-    setRecovering(false);
   }
 
   async function updateHomeCity(city: string) {
@@ -113,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const activeProfile = profile && profile.id === userId ? profile : null;
   const loading = !sessionReady || (!!userId && !activeProfile && !profileError);
 
-  return <AuthContext.Provider value={{ session, profile: activeProfile, loading, profileError, recovering, reloadProfile, signIn, signUp, signOut, requestPasswordReset, updatePassword, updateHomeCity, deleteAccount }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, profile: activeProfile, loading, profileError, reloadProfile, signIn, signUp, signOut, updateHomeCity, deleteAccount }}>{children}</AuthContext.Provider>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

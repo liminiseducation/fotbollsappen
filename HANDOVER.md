@@ -1,14 +1,12 @@
 # Överlämning – Fotbollsappen 2.0
 
-Uppdaterad 2026-12-27. Gren: `design/dark-sport-integration`. Gäller inte Sideline.
+Uppdaterad 2026-12-27. Gren: `main`. Gäller inte Sideline.
 
 ## Läge
 
-- Dark Sport är integrerad och appen är klickbar i förhandsversionen (testdata).
-- Produktion visar fortfarande underhållssidan. Ingenting är ändrat där.
-- Databasmigreringen `secure_accounts_and_matches` är körd i Supabase-projektet Football-app 2026-12-27.
-- **Kvar före öppning:** mejlutskick. Supabase kräver bekräftad e-post men den inbyggda tjänsten mejlar bara
-  medlemmar i Supabase-teamet. Nya spelare kan därför inte skapa konto förrän SMTP är kopplat.
+- Appen är öppen på https://fotbollsappen.vercel.app med Dark Sport och riktig databas.
+- Inloggning sker med användarnamn och lösenord, utan e-post.
+- Migreringarna i `supabase/migrations` och funktionen `register` ligger i Supabase-projektet Football-app.
 
 ## Varför inloggningen byggdes om
 
@@ -20,7 +18,11 @@ kan alltså inte fungera mot produktion. Tabellerna var tomma 2026-12-27, så in
 
 Nu gäller:
 
-- Supabase Auth med e-post och lösenord. Användarnamnet är visningsnamn.
+- Supabase Auth sköter lösenorden. Auth kräver en adress, så den räknas fram ur användarnamnet
+  (`src/utils/loginId.ts`), slutar på `.invalid` och kan inte ta emot mejl.
+- Konton skapas av Edge Function `register`. Den saknar JWT-kontroll eftersom besökaren inte har något konto,
+  men kontrollerar uppgifterna och släpper högst 10 konton per timme och uppkoppling, 500 per dygn.
+- Ett glömt lösenord går inte att återställa i appen.
 - `profiles` ersätter `users`. Rollen kan bara ändras av databasens ägare.
 - `create_match` och `join_match_secure` kontrollerar inloggning, lösenord och antal platser i databasen.
 - Matchlösenord lagras hashade i ett schema som webbläsaren inte når.
@@ -32,7 +34,6 @@ Nu gäller:
 - Listan blinkar inte längre till "Laddar" var 40:e sekund.
 - Fel vid hämtning visas med "Försök igen". Tidigare såg listan bara tom ut.
 - Stad kan bytas direkt från sidhuvudet. Privat match kräver lösenord.
-- Glömt lösenord och bekräftelse via e-post är nytt.
 - Platsen kan sökas fram på kartan när en match skapas (OpenStreetMap, en sökning per tryck).
 - Användaren kan radera sitt konto under Profil. Integritetspolicy finns på `/#/privacy`.
 - Konto kräver att man intygar 18 år. Barngrupperna är stängda i formuläret och i databasen.
@@ -44,34 +45,29 @@ Nu gäller:
 | --- | --- | --- |
 | Typkontroll och bygge | `npm run build` | Godkänt |
 | Lint på `src` | `npx eslint src` | 0 fel (var 121 fel i hela repot) |
-| 37 databasregler, lokal Postgres 16 | `npm run test:db` | Godkänt |
+| 40 databasregler, lokal Postgres 16 | `npm run test:db` | Godkänt |
 | 18 klickflöden, mobil Chromium, testdata | `npm run test:ui` | Godkänt |
 
 I produktion är det kontrollerat att utloggade nekas läsa `matches` och `profiles` och att `username_available` svarar.
 Kedjan skapa, gå med, lämna och radera konto är **inte** provkörd där.
 
-**Inte testat:** inloggning i appen mot riktig Supabase, mejl för bekräftelse och nytt lösenord,
-platssökningen mot OpenStreetMap, Safari på fysisk iPhone, adminsidan i webbläsare och kartbilden från OpenStreetMap.
+**Inte testat:** registrering med ett riktigt konto, platssökningen mot OpenStreetMap, Safari på fysisk iPhone,
+adminsidan i webbläsare och kartbilden från OpenStreetMap.
 
 ## Byggvarianter
 
 | Miljö | Visar | Databas |
 | --- | --- | --- |
-| Vercel production | Underhållssidan | Ingen |
+| Vercel production | Appen | Riktig Supabase |
 | Vercel preview | Appen | Testdata i webbläsaren, aldrig den riktiga |
 | `npm run demo` | Appen | Testdata |
-| `VITE_MAINTENANCE_MODE=false` | Appen | Riktig Supabase |
+| `VITE_MAINTENANCE_MODE=true` | Underhållssidan | Ingen |
 
 Förhandsläget styrs av `VERCEL_ENV` i `vite.config.ts`. Lösenordet till den privata testmatchen är `boll`.
 
-## Produktionssättning
+## Admin och återställning
 
-1. Supabase → Authentication → Emails → SMTP Settings: koppla en egen mejltjänst.
-2. Supabase → Authentication → URL Configuration: Site URL `https://fotbollsappen.vercel.app` och samma adress under Redirect URLs.
-3. Supabase → Authentication: minst 8 tecken i lösenord och skydd mot läckta lösenord.
-4. Sätt `VITE_MAINTENANCE_MODE=false` för Production i Vercel och bygg om, eller ändra standardvärdet i `src/bootstrap.ts`.
-5. Testa registrering, mejl, nytt lösenord, skapa, gå med, lämna och radera på en iPhone.
-6. Gör det egna kontot till admin: `update public.profiles set role='admin' where username='…';`
+Gör ett konto till admin i Supabase SQL Editor: `update public.profiles set role='admin' where username='…';`
 
 **Återställning:** sätt `VITE_MAINTENANCE_MODE=true` och bygg om, eller välj föregående deployment i Vercel
 (Instant Rollback). Lås databasen igen med:
