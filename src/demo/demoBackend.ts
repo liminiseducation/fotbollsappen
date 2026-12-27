@@ -85,6 +85,8 @@ export async function demoFetch(input: RequestInfo | URL, init: RequestInit = {}
   if (path === 'user') return reply(session(me).user);
 
   if (path === 'profiles') {
+    // Lets the automated tests change the role while the app is open.
+    me.role = (window as { __demoRole?: string }).__demoRole ?? me.role;
     if (method === 'PATCH') { me.home_city = body.home_city; save(); }
     const single = new Headers(init.headers).get('Accept')?.includes('pgrst.object');
     return reply(single ? me : [me]);

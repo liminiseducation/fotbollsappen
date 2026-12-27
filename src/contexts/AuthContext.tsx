@@ -50,13 +50,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.from('profiles').select('id, username, role, home_city').eq('id', userId).maybeSingle()
       .then(({ data, error }) => {
         if (!active) return;
+        // A failed background refresh keeps the profile that is already shown.
+        if (error) { setProfileError(true); return; }
         setProfile(data as UserProfile | null);
-        setProfileError(!!error || !data);
+        setProfileError(!data);
       });
     return () => { active = false; };
   }, [userId, attempt]);
 
   const reloadProfile = useCallback(() => { setProfileError(false); setAttempt(n => n + 1); }, []);
+
+  // Role and city can change elsewhere while the app is open on a phone.
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => { if (document.visibilityState === 'visible') reloadProfile(); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [userId, reloadProfile]);
 
   async function signIn(username: string, password: string) {
     const { error } = await supabase.auth.signInWithPassword({ email: await loginId(username), password });

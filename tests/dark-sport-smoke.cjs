@@ -126,6 +126,11 @@ process.env.VITE_DEMO_MODE = 'true';
       await heading('Kvällslir på Zinken').waitFor();
     });
     await check('administration är stängd för spelare', async () => { await page.goto(baseURL + '/#/admin'); await page.getByText('Endast administratörer').waitFor(); });
+    await check('ny roll syns utan omstart och adminsidan öppnas', async () => {
+      await nav('Hem'); await page.evaluate(() => { window.__demoRole = 'admin'; }); await nav('Profil');
+      await link('Administration').click(); await heading('Administration').waitFor(); await page.getByRole('heading', { name: 'Användare' }).waitFor(); await shot('15-admin');
+      await page.evaluate(() => { window.__demoRole = 'user'; }); await nav('Profil'); await link('Administration').waitFor({ state: 'detached' });
+    });
     await check('radera eget konto', async () => {
       await nav('Profil'); page.once('dialog', dialog => dialog.accept()); await button('Radera konto').click(); await link('Skapa konto').waitFor();
       await link('Logga in').click(); await heading('Logga in').waitFor(); await page.getByLabel('Användarnamn').fill('Testspelare'); await page.getByLabel('Lösenord').fill('langtlosen'); await button('Logga in').click();
